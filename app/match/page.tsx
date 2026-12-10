@@ -44,7 +44,7 @@ export default function MatchPage() {
         if (!alive) return;
         applyBattle(b);
         const opp = b.mySide === "b" ? b.a : b.b;
-        setFound({ name: opp.nickname || creator.name, emoji: opp.emoji || creator.emoji, creator: b.vsCreator });
+        setFound({ name: b.vsCreator && !opp.id ? creator.name : opp.nickname || creator.name, emoji: opp.emoji || creator.emoji, creator: b.vsCreator });
         go();
       } catch (e) {
         if (!alive) return;

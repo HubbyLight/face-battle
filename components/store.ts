@@ -20,7 +20,7 @@ export const battle: {
   mode: "battle",
   faceId: "winktongue",
   myPhoto: null,
-  oppName: "제작자",
+  oppName: "Creator",
   oppEmoji: "😎",
   oppPhoto: null,
   vote: null,
@@ -35,7 +35,7 @@ export function setBattle(p: Partial<typeof battle>) {
 }
 
 export function resetBattle(mode: Mode, faceId: string) {
-  setBattle({ mode, faceId, myPhoto: null, oppName: "제작자", oppEmoji: "😎", oppPhoto: null, vote: null, real: null, mySide: "a", upload: null, judge: null });
+  setBattle({ mode, faceId, myPhoto: null, oppName: "Creator", oppEmoji: "😎", oppPhoto: null, vote: null, real: null, mySide: "a", upload: null, judge: null });
 }
 
 /** 실제 대결 정보를 store에 반영 */
@@ -46,7 +46,7 @@ export function applyBattle(b: Battle) {
     real: b,
     mySide,
     faceId: b.expression.id,
-    oppName: opp.nickname || "제작자",
+    oppName: b.vsCreator && !opp.id ? "Creator" : opp.nickname || "Creator",
     oppEmoji: opp.emoji || "😎",
     oppPhoto: opp.selfieUrl,
   });

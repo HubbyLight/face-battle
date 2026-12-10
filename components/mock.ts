@@ -7,16 +7,16 @@ export const recentBattles = [
   { id: "5", a: { name: "시우", emoji: "😝", score: 70 }, b: { name: "제작자", emoji: "😜", score: 83 } },
 ];
 
-export const me = { nickname: "게스트", emoji: "🙂", wins: 0, losses: 0 };
+export const me = { nickname: "Guest", emoji: "🙂", wins: 0, losses: 0 };
 export const liveCountBase = 12;
 
 // 매칭 대기 시간 (개발 중 확인용으로 2000으로 줄여 쓰세요)
 export const MATCH_WAIT_MS = 10_000;
 
-export const creator = { name: "제작자", emoji: "😎", photoUrl: null as string | null };
+export const creator = { name: "Creator", emoji: "😎", photoUrl: null as string | null };
 
 export const mockJudge = {
   me: { total: 82, parts: { 눈썹: 78, 눈: 90, 입꼬리: 85, 고개: 70, 분위기: 88 } },
   opp: { total: 76, parts: { 눈썹: 80, 눈: 72, 입꼬리: 74, 고개: 77, 분위기: 75 } },
-  comment: "윙크 각도는 거의 원본 수준! 메롱 길이에서 승부가 갈렸습니다.",
+  comment: "That wink angle was almost pixel-perfect — the tongue length decided it!",
 };
