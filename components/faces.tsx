@@ -20,13 +20,14 @@ export type FaceId =
   | "pouty"
   | "winktongue";
 
-export type Face = { id: FaceId; name: string; desc: string; svg: string };
+export type Face = { id: FaceId; name: string; ko: string; desc: string; svg: string };
 
 export const FACES: Face[] = [
   {
     id: "smirk",
-    name: "썩소",
-    desc: "너 지금 그거 진심이야? 하는 얼굴",
+    name: "SMIRK",
+    ko: "썩소",
+    desc: "Oh, you actually believed that? Cute.",
     svg: face(
       line("M50 70 L86 70") +
         line("M114 62 Q134 40 154 54") +
@@ -37,8 +38,9 @@ export const FACES: Face[] = [
   },
   {
     id: "suspicious",
-    name: "의심",
-    desc: "냉장고 푸딩 누가 먹었는지 다 알고 있음",
+    name: "SUS",
+    ko: "의심",
+    desc: "I know who ate my pudding. I KNOW.",
     svg: face(
       line("M50 80 L88 86") +
         line("M112 62 Q132 30 156 50") +
@@ -51,8 +53,9 @@ export const FACES: Face[] = [
   },
   {
     id: "shocked",
-    name: "경악",
-    desc: "통장 잔고 확인한 직후",
+    name: "SHOCKED",
+    ko: "경악",
+    desc: "Just checked my bank account after the weekend.",
     svg: face(
       line("M48 52 Q68 36 88 50") +
         line("M112 50 Q132 36 152 52") +
@@ -63,8 +66,9 @@ export const FACES: Face[] = [
   },
   {
     id: "dazed",
-    name: "멍",
-    desc: "월요일 아침 9시, 영혼은 아직 침대에",
+    name: "DAZED",
+    ko: "멍",
+    desc: "Monday 9 AM. Body here, soul still in bed.",
     svg: face(
       line("M52 62 Q68 58 84 64") +
         line("M116 64 Q132 58 148 62") +
@@ -76,8 +80,9 @@ export const FACES: Face[] = [
   },
   {
     id: "meh",
-    name: "시큰둥",
-    desc: "아 네~ 그렇구나~ (안 궁금함)",
+    name: "MEH",
+    ko: "시큰둥",
+    desc: "Wow. Fascinating. (Not fascinated.)",
     svg: face(
       line("M50 68 L86 68") +
         line("M114 68 L150 68") +
@@ -90,8 +95,9 @@ export const FACES: Face[] = [
   },
   {
     id: "fakesmile",
-    name: "억지웃음",
-    desc: "부장님 아재개그 3번째 듣는 중",
+    name: "FAKE SMILE",
+    ko: "억지웃음",
+    desc: "Laughing at the boss's joke. Third time today.",
     svg: face(
       line("M50 68 L86 68") +
         line("M114 68 L150 68") +
@@ -107,8 +113,9 @@ export const FACES: Face[] = [
   },
   {
     id: "pouty",
-    name: "삐짐",
-    desc: "괜찮다고 했지 괜찮은 건 아님",
+    name: "POUTY",
+    ko: "삐짐",
+    desc: "I'm fine. (Not fine. Never fine.)",
     svg:
       `<ellipse cx="100" cy="108" rx="90" ry="80" fill="#FFD23F" ${S}/>` +
       blush +
@@ -120,8 +127,9 @@ export const FACES: Face[] = [
   },
   {
     id: "winktongue",
-    name: "윙크 메롱",
-    desc: "약 오르지? 약 오르지~?",
+    name: "WINK",
+    ko: "메롱",
+    desc: "Catch me if you can. Nyeh~",
     svg: face(
       line("M50 62 Q68 52 86 60") +
         line("M114 60 Q132 52 150 62") +
