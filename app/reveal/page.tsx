@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Photo from "@/components/Photo";
-import { creator, me, todayFace } from "@/components/mock";
+import { creator, me } from "@/components/mock";
+import FaceHeader from "@/components/FaceHeader";
 import { battle, setBattle } from "@/components/store";
 
 const VOTE_MS = 5000;
@@ -48,9 +49,9 @@ export default function RevealPage() {
 
   return (
     <div className="relative flex min-h-[85dvh] flex-col px-4 pt-4">
-      <div className="text-center">
-        <p className="text-xs font-bold text-pink-300">오늘의 표정 {todayFace.emoji} {todayFace.name}</p>
-        <h1 className="mt-1 text-2xl font-black">누가 더 닮았나요?</h1>
+      <div className="flex flex-col items-center text-center">
+        <FaceHeader id={battle.faceId} label="기준 표정" />
+        <h1 className="mt-2 text-2xl font-black">누가 더 닮았나요?</h1>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3">

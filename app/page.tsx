@@ -3,7 +3,7 @@ import ProfileBar from "@/components/ProfileBar";
 import LiveCount from "@/components/LiveCount";
 import FloatingEmojis from "@/components/FloatingEmojis";
 import RecentBattles from "@/components/RecentBattles";
-import { todayFace } from "@/components/mock";
+import FacePreview from "@/components/FacePreview";
 import SiteQR from "@/components/SiteQR";
 
 export default function Home() {
@@ -18,18 +18,10 @@ export default function Home() {
       </div>
 
       <section className="relative mx-4 mt-5 rounded-3xl border border-white/10 bg-gradient-to-br from-purple-600/30 to-pink-600/20 p-5 text-center">
-        <p className="text-xs font-bold tracking-widest text-pink-300">TODAY&apos;S FACE · 오늘의 표정</p>
-        <div className="my-3 flex justify-center">
-          {todayFace.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={todayFace.imageUrl} alt={todayFace.name} className="animate-wiggle h-36 w-36 rounded-3xl object-cover" />
-          ) : (
-            <span className="animate-wiggle inline-block text-[120px] leading-none drop-shadow-[0_8px_30px_rgba(236,72,153,0.6)]">
-              {todayFace.emoji}
-            </span>
-          )}
+        <p className="text-xs font-bold tracking-widest text-pink-300">매판 랜덤 표정 · 이번엔 뭐가 나올까?</p>
+        <div className="my-3">
+          <FacePreview />
         </div>
-        <p className="text-lg font-bold">{todayFace.name}</p>
         <h1 className="mt-1 text-2xl font-black">누가 더 똑같이 따라 할까?</h1>
       </section>
 

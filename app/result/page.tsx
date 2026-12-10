@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Photo from "@/components/Photo";
-import { creator, me, mockJudge, todayFace } from "@/components/mock";
+import { creator, me, mockJudge } from "@/components/mock";
+import { FaceSvg, getFace } from "@/components/faces";
 import { battle } from "@/components/store";
 
 export default function ResultPage() {
@@ -10,6 +11,7 @@ export default function ResultPage() {
   const [toast, setToast] = useState("");
   const solo = battle.mode === "solo";
   const j = mockJudge;
+  const face = getFace(battle.faceId);
   const iWin = solo || j.me.total >= j.opp.total;
 
   useEffect(() => {
@@ -19,7 +21,7 @@ export default function ResultPage() {
 
   const share = async () => {
     const url = window.location.origin;
-    const text = `Face Battle ${todayFace.emoji} "${todayFace.name}" 따라하기 ${j.me.total}점! 너도 도전해봐`;
+    const text = `Face Battle "${face.name}" 따라하기 ${j.me.total}점! 너도 도전해봐`;
     try {
       if (navigator.share) {
         await navigator.share({ title: "Face Battle", text, url });
@@ -36,8 +38,8 @@ export default function ResultPage() {
   return (
     <div className="px-4 pt-4">
       <div className="animate-pop rounded-3xl border border-white/10 bg-gradient-to-br from-purple-700/40 to-pink-600/30 p-5">
-        <p className="text-center text-xs font-bold text-pink-300">
-          {todayFace.emoji} {todayFace.name} · 판정 결과
+        <p className="flex items-center justify-center gap-1.5 text-xs font-bold text-pink-300">
+          <FaceSvg id={face.id} className="h-6 w-6" /> {face.name} · 판정 결과
         </p>
         <h1 className="mt-1 text-center text-3xl font-black">
           {solo ? "🎯 내 점수" : iWin ? "🏆 승리!" : `😭 ${battle.oppName} 승`}

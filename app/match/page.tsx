@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MATCH_WAIT_MS, creator, me } from "@/components/mock";
-import { battle } from "@/components/store";
+import { setBattle } from "@/components/store";
+import { randomFace } from "@/components/faces";
 
 export default function MatchPage() {
   const router = useRouter();
@@ -10,11 +11,10 @@ export default function MatchPage() {
   const [sec, setSec] = useState(0);
 
   useEffect(() => {
-    battle.mode = "battle";
+    setBattle({ mode: "battle", faceId: randomFace().id });
     const tick = setInterval(() => setSec((s) => s + 1), 1000);
     const t1 = setTimeout(() => {
-      battle.oppName = creator.name;
-      battle.oppPhoto = creator.photoUrl;
+      setBattle({ oppName: creator.name, oppPhoto: creator.photoUrl });
       setFound(true);
     }, MATCH_WAIT_MS);
     const t2 = setTimeout(() => router.push("/shoot"), MATCH_WAIT_MS + 2200);

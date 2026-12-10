@@ -1,11 +1,4 @@
 // 임시 가짜 데이터 — lib/api.ts 준비되면 교체
-export const todayFace = {
-  id: "today",
-  emoji: "😜",
-  name: "윙크하며 메롱",
-  imageUrl: null as string | null,
-};
-
 export const recentBattles = [
   { id: "1", a: { name: "민지", emoji: "😜", score: 87 }, b: { name: "준호", emoji: "😝", score: 72 } },
   { id: "2", a: { name: "하늘", emoji: "😆", score: 64 }, b: { name: "제작자", emoji: "🤪", score: 91 } },

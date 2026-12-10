@@ -1,0 +1,179 @@
+// 오리지널 만화풍 표정 SVG (외부 이미지 없음). viewBox 0 0 200 200
+const K = "#1b1020"; // 선 색
+const S = `stroke="${K}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"`;
+const face = (extra = "") =>
+  `<circle cx="100" cy="104" r="84" fill="#FFD23F" ${S}/>${extra}`;
+const dot = (x: number, y: number, r = 8) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${K}"/>`;
+const eyeW = (x: number, y: number, r = 15, px = 0, py = 0, pr = 6) =>
+  `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" ${S}/>${dot(x + px, y + py, pr)}`;
+const line = (d: string) => `<path d="${d}" fill="none" ${S}/>`;
+const fill = (d: string, c: string) => `<path d="${d}" fill="${c}" ${S}/>`;
+const blush = `<ellipse cx="48" cy="128" rx="13" ry="8" fill="#FF8FA3" opacity=".7"/><ellipse cx="152" cy="128" rx="13" ry="8" fill="#FF8FA3" opacity=".7"/>`;
+
+export type FaceId =
+  | "smirk"
+  | "suspicious"
+  | "shocked"
+  | "dazed"
+  | "meh"
+  | "fakesmile"
+  | "pouty"
+  | "winktongue";
+
+export type Face = { id: FaceId; name: string; desc: string; svg: string };
+
+export const FACES: Face[] = [
+  {
+    id: "smirk",
+    name: "썩소",
+    desc: "너 지금 그거 진심이야? 하는 얼굴",
+    svg: face(
+      line("M50 70 L86 70") +
+        line("M114 62 Q134 40 154 54") +
+        dot(68, 92) +
+        dot(132, 90) +
+        line("M72 146 Q104 150 136 124"),
+    ),
+  },
+  {
+    id: "suspicious",
+    name: "의심",
+    desc: "냉장고 푸딩 누가 먹었는지 다 알고 있음",
+    svg: face(
+      line("M50 80 L88 86") +
+        line("M112 62 Q132 30 156 50") +
+        line("M52 96 L86 96") +
+        line("M114 94 L148 94") +
+        dot(70, 99, 5) +
+        dot(131, 97, 5) +
+        line("M76 146 L124 146"),
+    ),
+  },
+  {
+    id: "shocked",
+    name: "경악",
+    desc: "통장 잔고 확인한 직후",
+    svg: face(
+      line("M48 52 Q68 36 88 50") +
+        line("M112 50 Q132 36 152 52") +
+        eyeW(68, 82, 17, 0, 0, 6) +
+        eyeW(132, 82, 17, 0, 0, 6) +
+        `<ellipse cx="100" cy="146" rx="20" ry="26" fill="#5B1530" ${S}/>`,
+    ),
+  },
+  {
+    id: "dazed",
+    name: "멍",
+    desc: "월요일 아침 9시, 영혼은 아직 침대에",
+    svg: face(
+      line("M52 62 Q68 58 84 64") +
+        line("M116 64 Q132 58 148 62") +
+        eyeW(68, 88, 15, 0, -8, 6) +
+        eyeW(132, 88, 15, 0, -8, 6) +
+        fill("M68 132 Q100 178 132 132 Q100 144 68 132 Z", "#5B1530") +
+        fill("M88 154 Q100 166 112 154 Q100 148 88 154 Z", "#FF6B8A"),
+    ),
+  },
+  {
+    id: "meh",
+    name: "시큰둥",
+    desc: "아 네~ 그렇구나~ (안 궁금함)",
+    svg: face(
+      line("M50 68 L86 68") +
+        line("M114 68 L150 68") +
+        fill("M52 90 A16 16 0 0 0 84 90 Z", "#fff") +
+        dot(68, 97, 5) +
+        fill("M116 90 A16 16 0 0 0 148 90 Z", "#fff") +
+        dot(132, 97, 5) +
+        line("M76 146 L124 144"),
+    ),
+  },
+  {
+    id: "fakesmile",
+    name: "억지웃음",
+    desc: "부장님 아재개그 3번째 듣는 중",
+    svg: face(
+      line("M50 68 L86 68") +
+        line("M114 68 L150 68") +
+        dot(68, 90) +
+        dot(132, 90) +
+        fill("M52 120 Q100 186 148 120 Z", "#fff") +
+        line("M64 132 Q100 140 136 132") +
+        line("M84 124 L84 150") +
+        line("M100 124 L100 154") +
+        line("M116 124 L116 150") +
+        `<path d="M162 52 Q170 66 162 74 Q154 66 162 52 Z" fill="#7CC6FF" stroke="${K}" stroke-width="4"/>`,
+    ),
+  },
+  {
+    id: "pouty",
+    name: "삐짐",
+    desc: "괜찮다고 했지 괜찮은 건 아님",
+    svg:
+      `<ellipse cx="100" cy="108" rx="90" ry="80" fill="#FFD23F" ${S}/>` +
+      blush +
+      line("M50 64 L84 76") +
+      line("M150 64 L116 76") +
+      dot(70, 92) +
+      dot(130, 92) +
+      fill("M86 140 Q100 124 114 140 Q100 156 86 140 Z", "#FF6B8A"),
+  },
+  {
+    id: "winktongue",
+    name: "윙크 메롱",
+    desc: "약 오르지? 약 오르지~?",
+    svg: face(
+      line("M50 62 Q68 52 86 60") +
+        line("M114 60 Q132 52 150 62") +
+        line("M56 84 L82 92 L56 100") +
+        eyeW(132, 90, 15, 2, 0, 6) +
+        fill("M86 144 Q86 182 100 182 Q114 182 114 144 Z", "#FF6B8A") +
+        line("M100 152 L100 170") +
+        line("M66 136 Q100 160 134 136"),
+    ),
+  },
+];
+
+export const FACE_MAP = Object.fromEntries(FACES.map((f) => [f.id, f])) as Record<FaceId, Face>;
+
+export const getFace = (id: string | null | undefined): Face =>
+  FACE_MAP[id as FaceId] ?? FACE_MAP.winktongue;
+
+export const randomFace = (except?: string): Face => {
+  const pool = FACES.filter((f) => f.id !== except);
+  return pool[Math.floor(Math.random() * pool.length)];
+};
+
+export const faceSvgString = (id: string, size = 512) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="${size}" height="${size}">${getFace(id).svg}</svg>`;
+
+export function FaceSvg({ id, className = "" }: { id: string; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 200 200"
+      className={className}
+      role="img"
+      aria-label={getFace(id).name}
+      dangerouslySetInnerHTML={{ __html: getFace(id).svg }}
+    />
+  );
+}
+
+/** 표정 SVG → 512px PNG base64 data URL (판정 요청용, 흰 배경) */
+export function faceToPngBase64(id: string, size = 512): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext("2d")!;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(img, 0, 0, size, size);
+      resolve(c.toDataURL("image/png"));
+    };
+    img.onerror = reject;
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(faceSvgString(id, size));
+  });
+}

@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { todayFace } from "@/components/mock";
-import { battle } from "@/components/store";
+import { battle, setBattle } from "@/components/store";
+import { randomFace } from "@/components/faces";
+import FaceHeader from "@/components/FaceHeader";
 
 const COUNTDOWN = 5;
 const MAX_SIDE = 512;
@@ -14,6 +15,7 @@ export default function ShootPage() {
   const [status, setStatus] = useState<"loading" | "ready" | "denied" | "done">("loading");
   const [count, setCount] = useState(COUNTDOWN);
   const [flash, setFlash] = useState(false);
+  const [faceId, setFaceId] = useState(battle.faceId);
 
   const stop = () => streamRef.current?.getTracks().forEach((t) => t.stop());
 
@@ -37,8 +39,11 @@ export default function ShootPage() {
   }, []);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("mode") === "solo") battle.mode = "solo";
+    if (new URLSearchParams(window.location.search).get("mode") === "solo") {
+      setBattle({ mode: "solo", faceId: randomFace().id });
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    setFaceId(battle.faceId);
     start();
     return stop;
   }, [start]);
@@ -56,7 +61,7 @@ export default function ShootPage() {
     ctx.translate(w, 0);
     ctx.scale(-1, 1); // 셀카 거울 모드 그대로 저장
     ctx.drawImage(v, 0, 0, w, h);
-    battle.myPhoto = c.toDataURL("image/jpeg", 0.85);
+    setBattle({ myPhoto: c.toDataURL("image/jpeg", 0.85) });
     setFlash(true);
     setStatus("done");
     stop();
@@ -77,11 +82,7 @@ export default function ShootPage() {
     <div className="flex flex-col">
       {/* 기준 표정 상단 고정 */}
       <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-white/10 bg-[#140a24]/95 px-4 py-2 backdrop-blur">
-        <span className="text-5xl">{todayFace.emoji}</span>
-        <div>
-          <p className="text-[11px] font-bold text-pink-300">이 표정을 따라 하세요</p>
-          <p className="text-lg font-black">{todayFace.name}</p>
-        </div>
+        <FaceHeader id={faceId} />
       </div>
 
       <div className="relative mx-4 mt-4 aspect-[3/4] overflow-hidden rounded-3xl bg-black">

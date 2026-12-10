@@ -3,12 +3,14 @@ export type Mode = "battle" | "solo";
 
 export const battle: {
   mode: Mode;
+  faceId: string;
   myPhoto: string | null;
   oppName: string;
   oppPhoto: string | null;
   vote: "me" | "opp" | null;
 } = {
   mode: "battle",
+  faceId: "winktongue",
   myPhoto: null,
   oppName: "제작자",
   oppPhoto: null,
