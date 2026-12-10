@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import CountUp from "@/components/CountUp";
+import { saveHistory } from "@/components/history";
 import VsSticker from "@/components/VsSticker";
 import Photo from "@/components/Photo";
 import { creator, me, mockJudge } from "@/components/mock";
@@ -19,7 +20,20 @@ export default function ResultPage() {
 
   useEffect(() => {
     const t = setTimeout(() => setGrow(true), 150);
+    if (battle.myPhoto) {
+      saveHistory({
+        id: battle.real?.id ?? `local-${battle.myPhoto.length}-${j.me.total}`,
+        at: Date.now(),
+        faceId: battle.faceId,
+        solo,
+        my: j.me.total,
+        oppName: battle.oppName,
+        opp: j.opp.total,
+        win: iWin,
+      });
+    }
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const share = async () => {
