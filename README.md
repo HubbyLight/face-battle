@@ -1,36 +1,25 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Face Battle
 
-## Getting Started
+1v1 facial expression battle. Copy the face, the crowd votes, AI judges.
 
-First, run the development server:
+## How it works
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. You get a cartoon face to copy and are matched with an opponent. If nobody joins within 10s, you face the creator's selfie instead.
+2. Both players count down from one shared start time, snap a selfie at 5s, and the photos are revealed at 8s for 5 seconds of crowd voting.
+3. At 13s Claude scores each copy part by part and calls the winner like a sports caster. Ratings then move based on the crowd vote.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Supabase usage
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+All client reads and writes go through `lib/api.ts`, using the client in `lib/supabase.ts`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Feature | What it does | Where |
+| --- | --- | --- |
+| Auth | Anonymous sign-in on the first action (battle, solo, or vote), not on page load | `lib/api.ts` → `ensurePlayer`, `getMe`; enabled in `supabase/config.jsonc` |
+| Database | 4 tables, all with RLS: `players`, `expressions` (8 faces), `battles`, `votes` | Schema and policies: `supabase/migrations/20261210080000_init.sql`. Reads and writes: `lib/api.ts` (`findMatch`, `startVsCreator`, `startSolo`, `castVote`, `listRecentBattles`, `getCreatorRecord`, …) |
+| Storage | 2 public-read buckets: `selfies` (battle photos) and `expressions` (creator selfies) | Buckets: `supabase/migrations/20261210080000_init.sql`. Uploads: `lib/api.ts` → `uploadSelfie`, `scripts/upload-creator.ts` |
+| Edge Functions | `judge` sends the reference face and both selfies to Claude (`claude-haiku-5-5`), saves the verdict, tallies votes, and updates ratings | `supabase/functions/judge/index.ts`; called from `lib/api.ts` → `judgeBattle` |
+| Realtime | Broadcast on `battle:{id}` (`matched`, `selfie`, `vote`, `reaction`, `result`) and on `lobby` (`battle_started`). Presence on `lobby` for the live viewer count | `lib/api.ts` → `subscribeBattle`, `sendReaction`, `subscribeBattleStarted`, `subscribeLiveCount` |
 
-## Learn More
+Screens (`app/`, `components/`) only call `lib/api.ts`.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Built in 90 minutes at Supabase Builder Day Seoul.
