@@ -3,7 +3,11 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Photo from "@/components/Photo";
 import { me } from "@/components/mock";
-import { battle } from "@/components/store";
+import { battle, setBattle } from "@/components/store";
+import { judgeBattle, type JudgeResponse } from "@/lib/api";
+import { faceToPngBase64 } from "@/components/faces";
+import { safe } from "@/components/safe";
+import Link from "next/link";
 
 const JUDGE_MS = 3500;
 const STEPS = ["눈썹 각도 측정", "눈 모양 비교", "입꼬리 분석", "고개 기울기 확인", "분위기 판독"];
@@ -11,15 +15,51 @@ const STEPS = ["눈썹 각도 측정", "눈 모양 비교", "입꼬리 분석", 
 export default function JudgingPage() {
   const router = useRouter();
   const [step, setStep] = useState(0);
+  const [retake, setRetake] = useState(false);
 
   useEffect(() => {
+    let alive = true;
     const iv = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), JUDGE_MS / STEPS.length);
-    const t = setTimeout(() => router.push("/result"), JUDGE_MS);
+    const minWait = new Promise((r) => setTimeout(r, JUDGE_MS));
+    const real = battle.real;
+
+    (async () => {
+      let res: JudgeResponse | null = null;
+      if (real) {
+        await battle.upload; // 내 셀카 업로드 끝난 뒤 판정
+        ({ v: res } = await safe(
+          async () => judgeBattle(real.id, await faceToPngBase64(battle.faceId)),
+          null,
+          25_000,
+        ));
+      }
+      await minWait;
+      if (!alive) return;
+      if (res?.status === "retake" && res.result.retake.includes(battle.mySide)) {
+        setRetake(true);
+        return;
+      }
+      setBattle({ judge: res }); // null이면 결과 화면이 가짜 데이터 사용
+      router.push("/result");
+    })();
+
     return () => {
+      alive = false;
       clearInterval(iv);
-      clearTimeout(t);
     };
   }, [router]);
+
+  if (retake)
+    return (
+      <div className="flex min-h-[85dvh] flex-col items-center justify-center gap-4 px-6 text-center">
+        <span className="text-6xl">🙈</span>
+        <p className="text-2xl font-black">얼굴이 안 보여요!</p>
+        <p className="text-white/60">VAR이 얼굴을 찾지 못했어요. 타원 안에 얼굴을 맞추고 다시 찍어 주세요.</p>
+        <Link href={battle.mode === "solo" ? "/shoot?mode=solo" : "/match"} className="rounded-2xl bg-pink-500 px-6 py-3 font-black">
+          📸 다시 찍기
+        </Link>
+      </div>
+    );
 
   return (
     <div className="flex min-h-[85dvh] flex-col items-center justify-center gap-6 px-6 text-center">
