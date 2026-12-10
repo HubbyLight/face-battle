@@ -42,7 +42,8 @@ export type BattleStatus =
   | "live" // starts_at 확정, 타임라인 진행 중
   | "judging" // 판정 중
   | "judged" // 판정 완료
-  | "retake"; // 얼굴 인식 실패 → 재촬영
+  | "retake" // 얼굴 인식 실패 → 재촬영
+  | "abandoned"; // 40초 지나도 판정 못 함(셀카 없음) — 점수 변동 없음
 
 export type BattlePlayer = {
   id: string | null; // 제작자면 null
@@ -418,21 +419,22 @@ export async function getBattle(battleId: string): Promise<Battle> {
   return toBattle(data, await myId());
 }
 
-/** 지금 진행 중인 대결 (관전·투표용) */
+/** 지금 진행 중인 대결 (관전·투표용): 시작 후 40초 이내, 판정 전 */
+export const LIVE_WINDOW_MS = 40_000;
 export async function listLiveBattles(): Promise<Battle[]> {
   const { data, error } = await supabase
     .from("battles")
     .select(BATTLE_SELECT)
-    .eq("status", "live")
+    .in("status", ["live", "judging"])
     .eq("is_solo", false)
-    .gt("starts_at", new Date(Date.now() - TIMELINE.voteEnd * 1000).toISOString())
+    .gt("starts_at", new Date(Date.now() - LIVE_WINDOW_MS).toISOString())
     .order("starts_at", { ascending: false });
   if (error) throw error;
   const me = await myId();
   return data.map((r) => toBattle(r, me));
 }
 
-/** 관중용: 진행 중인 가장 최근 대결. 없으면 null */
+/** 관중용: 진행 중인(시작 후 40초 이내) 가장 최근 대결. 없으면 null */
 export async function getLiveBattle(): Promise<Battle | null> {
   return (await listLiveBattles())[0] ?? null;
 }

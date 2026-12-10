@@ -46,18 +46,20 @@ async function download(bucket: string, path: string | null): Promise<{ data: st
 
 async function askClaude(
   expression: { name: string; description: string },
-  reference: string,
+  reference: string | null, // 없으면(서버 대신 판정) 표정 설명만으로 채점
   selfies: Record<Side, { data: string; type: string } | null>,
+  names: Record<Side, string>,
 ) {
   const img = (data: string, media_type: string) =>
     ({ type: "image" as const, source: { type: "base64" as const, media_type: media_type as "image/png", data } });
   const content: Anthropic.ContentBlockParam[] = [
     { type: "text", text: `기준 표정: "${expression.name}" — ${expression.description}` },
-    img(reference, "image/png"),
   ];
+  if (reference) content.push(img(reference, "image/png"));
   for (const side of ["a", "b"] as Side[]) {
     const s = selfies[side];
-    content.push({ type: "text", text: s ? `선수 ${side.toUpperCase()} 셀카:` : `선수 ${side.toUpperCase()}: 사진 없음` });
+    const who = `선수 ${side.toUpperCase()} (${names[side]})`;
+    content.push({ type: "text", text: s ? `${who} 셀카:` : `${who}: 사진 없음` });
     if (s) content.push(img(s.data, s.type));
   }
   content.push({
@@ -66,7 +68,8 @@ async function askClaude(
       "표정 따라 하기 대결 심판이다. 각 선수가 기준 표정을 얼마나 똑같이 따라 했는지 부위별로 0~100점 채점해라: " +
       "brows(눈썹), eyes(눈), mouth(입꼬리), head(고개 각도), vibe(전체 분위기), total(종합). " +
       "사진에 사람 얼굴이 안 보이면 face_found=false, 점수는 0. 사진 없는 선수도 face_found=false, 0점. " +
-      "winner는 더 잘 따라 한 쪽. comment is ONE line in English, like an excited live sports commentator calling the decisive moment (max 90 characters).",
+      "winner는 더 잘 따라 한 쪽. comment is ONE line in English, like an excited live sports commentator calling the decisive moment (max 90 characters). " +
+      `Call the players by their names (A = ${names.a}, B = ${names.b}), never "Player A/B". Example: "${names.a} nails it!"`,
   });
 
   const res = await claude.messages.create({
@@ -112,8 +115,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const { battleId, expressionImage } = await req.json();
-    if (!battleId || !expressionImage) return json({ error: "battleId, expressionImage 필요" }, 400);
-    const reference = String(expressionImage).replace(/^data:[^,]+,/, "");
+    if (!battleId) return json({ error: "battleId 필요" }, 400);
+    const reference = expressionImage ? String(expressionImage).replace(/^data:[^,]+,/, "") : null;
 
     // 판정 권한 선점. 이미 누가 판정 중이거나 끝났으면 결과를 기다렸다 반환
     const { data: battle } = await db
@@ -121,7 +124,7 @@ Deno.serve(async (req) => {
       .update({ status: "judging" })
       .eq("id", battleId)
       .in("status", ["live", "waiting"])
-      .select("*, expression:expressions(*)")
+      .select("*, expression:expressions(*), pa:players!battles_player_a_fkey(nickname), pb:players!battles_player_b_fkey(nickname)")
       .maybeSingle();
     if (!battle) {
       const done = await waitForJudged(battleId);
@@ -138,7 +141,8 @@ Deno.serve(async (req) => {
           : await download("selfies", battle.selfie_b),
     };
 
-    const v = await askClaude(exp, reference, selfies);
+    const names = { a: battle.pa?.nickname ?? "Player A", b: battle.vs_creator ? "the Creator" : (battle.pb?.nickname ?? "Player B") };
+    const v = await askClaude(exp, reference, selfies, names);
     const scores: Record<Side, PartScores | null> = { a: null, b: null };
     const retake: Side[] = [];
     for (const side of ["a", "b"] as Side[]) {
