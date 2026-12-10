@@ -18,7 +18,10 @@ export type FaceId =
   | "meh"
   | "fakesmile"
   | "pouty"
-  | "winktongue";
+  | "winktongue"
+  | "deadline"
+  | "dbdropped"
+  | "lgtm";
 
 export type Face = { id: FaceId; name: string; ko: string; desc: string; svg: string };
 
@@ -139,6 +142,66 @@ export const FACES: Face[] = [
         line("M100 152 L100 170") +
         line("M66 136 Q100 160 134 136"),
     ),
+  },
+  {
+    id: "deadline",
+    name: "DEADLINE",
+    ko: "마감 5분 전",
+    desc: "Deploy in 5 minutes. Tests? What tests?",
+    svg:
+      line("M6 80 Q0 100 6 120") +
+      line("M194 80 Q200 100 194 120") +
+      face(
+        line("M48 60 L84 50") +
+          line("M152 60 L116 50") +
+          eyeW(68, 84, 18, 0, 0, 4) +
+          eyeW(132, 84, 18, 0, 0, 4) +
+          fill("M60 130 L140 130 L140 158 L60 158 Z", "#fff") +
+          line("M60 144 L140 144") +
+          line("M80 130 L80 158") +
+          line("M100 130 L100 158") +
+          line("M120 130 L120 158") +
+          `<path d="M34 58 Q41 71 34 77 Q27 71 34 58 Z" fill="#2F6BFF" stroke="${K}" stroke-width="4"/>` +
+          `<path d="M160 44 Q168.4 59.6 160 66.8 Q151.6 59.6 160 44 Z" fill="#2F6BFF" stroke="${K}" stroke-width="4"/>` +
+          `<path d="M166 104 Q173 117 166 123 Q159 117 166 104 Z" fill="#2F6BFF" stroke="${K}" stroke-width="4"/>` +
+          `<path d="M24 116 Q30.3 127.7 24 133.1 Q17.7 127.7 24 116 Z" fill="#2F6BFF" stroke="${K}" stroke-width="4"/>`
+      ),
+  },
+  {
+    id: "dbdropped",
+    name: "DB DROPPED",
+    ko: "DB 날림",
+    desc: "I ran it on prod.",
+    svg:
+      line("M100 6 L100 22") +
+      line("M62 14 L70 28") +
+      line("M138 14 L130 28") +
+      line("M32 34 L44 44") +
+      line("M168 34 L156 44") +
+      `<ellipse cx="100" cy="116" rx="66" ry="80" fill="#FFD400" ${S}/>` +
+      line("M60 66 L84 70") +
+      line("M140 66 L116 70") +
+      eyeW(74, 92, 14, 0, 0, 3) +
+      eyeW(126, 92, 14, 0, 0, 3) +
+      `<ellipse cx="100" cy="154" rx="14" ry="30" fill="#111111" ${S}/>`,
+  },
+  {
+    id: "lgtm",
+    name: "LGTM",
+    ko: "리뷰 통과",
+    desc: "Approved without reading.",
+    svg:
+      face(
+        blush +
+          line("M50 64 Q68 54 86 62") +
+          line("M114 62 Q132 54 150 64") +
+          line("M54 98 Q68 78 82 98") +
+          line("M118 98 Q132 78 146 98") +
+          fill("M56 118 Q100 186 144 118 Z", "#fff") +
+          fill("M80 150 Q100 140 120 150 Q100 168 80 150 Z", "#FF3B30"),
+      ) +
+      `<circle cx="170" cy="34" r="24" fill="#2F6BFF" ${S}/>` +
+      `<path d="M158 34 L167 44 L183 24" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`,
   },
 ];
 
