@@ -1,57 +1,65 @@
 import Link from "next/link";
 import ProfileBar from "@/components/ProfileBar";
 import LiveCount from "@/components/LiveCount";
-import FloatingEmojis from "@/components/FloatingEmojis";
 import RecentBattles from "@/components/RecentBattles";
 import FacePreview from "@/components/FacePreview";
 import SiteQR from "@/components/SiteQR";
 
 export default function Home() {
   return (
-    <div className="relative">
-      <FloatingEmojis />
-      <div className="relative z-10">
+    <div>
       <ProfileBar />
 
-      <div className="relative mt-2">
+      <div className="mt-3">
         <LiveCount />
       </div>
 
-      <section className="relative mx-4 mt-5 rounded-3xl border border-white/10 bg-gradient-to-br from-purple-600/30 to-pink-600/20 p-5 text-center">
-        <p className="text-xs font-bold tracking-widest text-pink-300">매판 랜덤 표정 · 이번엔 뭐가 나올까?</p>
-        <div className="my-3">
+      {/* 로고 */}
+      <div className="mt-4 flex flex-col items-center">
+        <h1 className="caption animate-pop-in text-[64px] leading-[0.9] text-ink">
+          FACE<br />
+          <span className="text-hong">BATTLE</span>
+        </h1>
+        <span className="ko mt-2">표정 따라하기 1:1 대결</span>
+      </div>
+
+      {/* 표정 미리보기 */}
+      <section className="box relative mx-4 mt-5 bg-chung px-4 pb-4 pt-3">
+        <div className="mb-1 text-center">
+          <span className="caption-sm text-2xl text-cream [text-shadow:3px_3px_0_#111] [-webkit-text-stroke:5px_#111]">
+            Can you copy this face?
+          </span>
+          <div>
+            <span className="ko !bg-cream">이 표정 따라 할 수 있어?</span>
+          </div>
+        </div>
+        <div className="box mt-2 bg-cream pb-2 pt-2">
           <FacePreview />
         </div>
-        <h1 className="mt-1 text-2xl font-black">누가 더 똑같이 따라 할까?</h1>
       </section>
 
-      <div className="relative mx-4 mt-5 flex flex-col gap-3">
-        <Link
-          href="/match"
-          className="animate-glow relative overflow-hidden rounded-2xl bg-gradient-to-r from-pink-500 to-purple-600 py-5 text-center text-2xl font-black active:scale-95"
-        >
-          <span className="animate-shine absolute inset-y-0 left-0 w-1/3 bg-white/30" />
-          <span className="relative">⚔️ 대결하기</span>
+      <div className="mx-4 mt-5 flex flex-col gap-3">
+        <Link href="/match" className="btn block bg-yolk py-4 text-center text-5xl leading-none">
+          BATTLE
+          <span className="mt-1 block font-sans text-xs font-black">1:1 대결하기</span>
         </Link>
         <div className="flex gap-3">
-          <Link
-            href="/shoot?mode=solo"
-            className="flex-1 rounded-xl border border-white/15 bg-white/5 py-3 text-center text-sm font-semibold active:scale-95"
-          >
-            🙋 혼자하기
+          <Link href="/shoot?mode=solo" className="btn flex-1 bg-cream py-2.5 text-center text-xl leading-none">
+            SOLO
+            <span className="block font-sans text-[10px] font-bold">혼자하기</span>
           </Link>
-          <Link
-            href="/live"
-            className="flex-1 rounded-xl border border-red-400/30 bg-red-500/10 py-3 text-center text-sm font-semibold active:scale-95"
-          >
-            📺 지금 생중계
+          <Link href="/live" className="btn flex flex-1 items-center justify-center gap-2 bg-hong py-2.5 text-center text-xl leading-none text-cream">
+            <span className="animate-blink h-2.5 w-2.5 rounded-full bg-cream" />
+            <span>
+              WATCH LIVE
+              <span className="block font-sans text-[10px] font-bold">지금 생중계</span>
+            </span>
           </Link>
         </div>
       </div>
 
       <RecentBattles />
-        <SiteQR size={110} className="mt-8 xl:hidden" />
-      </div>
+      <SiteQR size={110} className="mt-8 xl:hidden" />
     </div>
   );
 }

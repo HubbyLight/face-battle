@@ -9,19 +9,18 @@ export default function LiveCount() {
   useEffect(() => {
     const unsub = safeSub(() => subscribeLiveCount((c) => setN(Math.max(1, c))));
     if (unsub) return unsub;
-    // 실패 시 가짜 숫자
-    const t = setInterval(() => {
-      setN((v) => Math.max(3, v + Math.round(Math.random() * 4 - 2)));
-    }, 1800);
+    const t = setInterval(() => setN((v) => Math.max(3, v + Math.round(Math.random() * 4 - 2))), 1800);
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="mx-auto flex w-fit items-center gap-2 rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1 text-sm font-semibold">
-      <span className="relative flex h-2.5 w-2.5">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
-        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
+    <div className="flex items-center justify-center gap-2">
+      <span className="box flex items-center gap-1.5 bg-hong px-2 py-0.5 font-display text-sm text-cream !shadow-[2px_2px_0_#111]">
+        <span className="animate-blink h-2 w-2 rounded-full bg-cream" /> LIVE
       </span>
-      지금 <span key={n} className="animate-pop inline-block tabular-nums text-red-300">{n}</span>명 대결 중
+      <span className="font-display text-lg">
+        <span key={n} className="num animate-pop inline-block text-hong">{n}</span> FIGHTING NOW
+      </span>
+      <span className="ko !text-[10px]">지금 {n}명 대결 중</span>
     </div>
   );
 }

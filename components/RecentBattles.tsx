@@ -6,20 +6,20 @@ import { safe } from "./safe";
 
 function Card({ b }: { b: RecentBattle }) {
   const aWin = b.a.score >= b.b.score;
-  const side = (p: RecentBattle["a"], win: boolean) => (
-    <div className="flex flex-col items-center gap-0.5">
-      <span className={`grid h-12 w-12 place-items-center rounded-xl text-3xl ${win ? "bg-yellow-400/20 ring-2 ring-yellow-400" : "bg-white/5"}`}>
-        {p.emoji}
-      </span>
-      <span className="max-w-16 truncate text-[11px] text-white/70">{p.name}</span>
-      <span className={`text-sm font-bold ${win ? "text-yellow-300" : "text-white/50"}`}>{p.score}</span>
+  const side = (p: RecentBattle["a"], win: boolean, color: string) => (
+    <div className={`flex flex-1 flex-col items-center py-2 ${color}`}>
+      <span className="text-2xl leading-none">{p.emoji}</span>
+      <span className="max-w-16 truncate text-[11px] font-bold text-cream">{p.name}</span>
+      <span className={`num text-xl leading-none ${win ? "text-yolk" : "text-cream/70"}`}>{p.score}</span>
     </div>
   );
   return (
-    <div className="flex w-44 shrink-0 items-center justify-around rounded-2xl border border-white/10 bg-white/5 p-3">
-      {side(b.a, aWin)}
-      <span className="text-xs font-black text-pink-400">VS</span>
-      {side(b.b, !aWin)}
+    <div className="box relative flex w-44 shrink-0 overflow-hidden">
+      {side(b.a, aWin, "bg-hong")}
+      {side(b.b, !aWin, "bg-chung")}
+      <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rotate-[-8deg] border-2 border-ink bg-yolk px-1 font-display text-xs">
+        VS
+      </span>
     </div>
   );
 }
@@ -28,15 +28,18 @@ export default function RecentBattles() {
   const [items, setItems] = useState<RecentBattle[]>(recentBattles);
   useEffect(() => {
     safe(() => listRecentBattles(10), []).then(({ v }) => {
-      if (v.length >= 3) setItems(v); // 실제 대결이 적으면 가짜로 채운 채 유지
+      if (v.length >= 3) setItems(v);
       else if (v.length) setItems([...v, ...recentBattles].slice(0, 6));
     });
   }, []);
   const list = [...items, ...items];
   return (
-    <section className="mt-6">
-      <h2 className="mb-2 px-4 text-sm font-bold text-white/80">⚡ 최근 대결</h2>
-      <div className="overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_10%,#000_90%,transparent)]">
+    <section className="mt-7">
+      <div className="mb-2 flex items-center gap-2 px-4">
+        <span className="font-display text-xl">RECENT FIGHTS</span>
+        <span className="ko">최근 대결</span>
+      </div>
+      <div className="overflow-hidden py-1">
         <div className="animate-marquee flex w-max gap-3 px-2">
           {list.map((b, i) => (
             <Card key={i} b={b} />

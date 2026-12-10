@@ -3,8 +3,6 @@ export default function Photo({ src, fallback, className = "" }: { src: string |
   return src ? (
     <img src={src} alt="" className={`h-full w-full object-cover ${className}`} />
   ) : (
-    <div className={`grid h-full w-full place-items-center bg-gradient-to-br from-purple-700/60 to-pink-600/40 text-7xl ${className}`}>
-      {fallback}
-    </div>
+    <div className={`halftone grid h-full w-full place-items-center bg-yolk text-7xl ${className}`}>{fallback}</div>
   );
 }

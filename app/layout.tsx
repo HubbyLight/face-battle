@@ -1,27 +1,31 @@
 import type { Metadata, Viewport } from "next";
+import { Black_Han_Sans, Noto_Sans_KR } from "next/font/google";
 import "./globals.css";
 import BottomTabs from "@/components/BottomTabs";
 import SiteQR from "@/components/SiteQR";
 
+const bhs = Black_Han_Sans({ weight: "400", subsets: ["latin"], variable: "--font-bhs", display: "swap" });
+const noto = Noto_Sans_KR({ weight: ["400", "700", "900"], subsets: ["latin"], variable: "--font-noto", display: "swap" });
+
 export const metadata: Metadata = {
-  title: "Face Battle — 표정 따라하기 대결",
-  description: "제시된 표정을 1:1로 따라 하고 AI가 판정합니다",
+  title: "Face Battle — Copy the face, beat the creator",
+  description: "1v1 facial expression battle. Copy the face, the crowd votes, AI judges.",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0b0614",
+  themeColor: "#FFF6E5",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" className="h-full antialiased">
-      <body className="min-h-dvh bg-[#05030a] text-white">
+    <html lang="en" className={`${bhs.variable} ${noto.variable} h-full antialiased`}>
+      <body className="min-h-dvh bg-ink">
         <aside className="fixed left-[calc(50%+250px)] top-1/2 hidden -translate-y-1/2 xl:block">
-          <SiteQR size={160} />
+          <SiteQR size={160} dark />
         </aside>
-        <div className="relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-gradient-to-b from-[#1a0b2e] via-[#0f0820] to-[#0b0614] shadow-[0_0_60px_rgba(168,85,247,0.15)]">
+        <div className="relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-cream text-ink">
           <main className="flex-1 pb-20">{children}</main>
           <BottomTabs />
         </div>
