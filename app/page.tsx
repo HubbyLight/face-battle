@@ -4,6 +4,7 @@ import LiveCount from "@/components/LiveCount";
 import FloatingEmojis from "@/components/FloatingEmojis";
 import RecentBattles from "@/components/RecentBattles";
 import { todayFace } from "@/components/mock";
+import SiteQR from "@/components/SiteQR";
 
 export default function Home() {
   return (
@@ -57,6 +58,7 @@ export default function Home() {
       </div>
 
       <RecentBattles />
+        <SiteQR size={110} className="mt-8 xl:hidden" />
       </div>
     </div>
   );
