@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Deno Edge Functions (다른 런타임)
+    "supabase/**",
   ]),
 ]);
 
