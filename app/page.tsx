@@ -4,6 +4,7 @@ import LiveCount from "@/components/LiveCount";
 import RecentBattles from "@/components/RecentBattles";
 import FacePreview from "@/components/FacePreview";
 import SiteQR from "@/components/SiteQR";
+import CreatorCard from "@/components/CreatorCard";
 
 export default function Home() {
   return (
@@ -58,6 +59,7 @@ export default function Home() {
         </div>
       </div>
 
+      <CreatorCard />
       <RecentBattles />
       <SiteQR size={110} className="mt-8 xl:hidden" />
     </div>
