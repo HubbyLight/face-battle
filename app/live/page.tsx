@@ -5,6 +5,7 @@ import {
   castVote,
   getBattle,
   getLiveBattle,
+  judgeBattle,
   phaseAt,
   sendReaction,
   subscribeBattle,
@@ -22,6 +23,7 @@ import Caption from "@/components/Caption";
 import Photo from "@/components/Photo";
 import FaceHeader from "@/components/FaceHeader";
 import VsSticker from "@/components/VsSticker";
+import { faceToPngBase64 } from "@/components/faces";
 
 const REACTIONS = ["🔥", "😂", "😱", "👏"];
 type Fly = { id: number; e: string; x: number; dx: number; rot: number };
@@ -37,6 +39,7 @@ function LiveView({ initial, onEnd }: { initial: Battle; onEnd: () => void }) {
   const [winner, setWinner] = useState<Side | null>(initial.outcome?.winner ?? null);
   const [flies, setFlies] = useState<Fly[]>([]);
   const idRef = useRef(0);
+  const judgedRef = useRef(false);
 
   const react = (e: string) => {
     const id = ++idRef.current;
@@ -76,6 +79,16 @@ function LiveView({ initial, onEnd }: { initial: Battle; onEnd: () => void }) {
       });
     }
     if (phase === "judge" && !result) {
+      // 판정은 멱등 — 선수가 나가도 관중 화면이 판정을 띄운다
+      if (!judgedRef.current) {
+        judgedRef.current = true;
+        safe(async () => judgeBattle(b.id, await faceToPngBase64(b.expression.id)), null, 25000).then(({ v }) => {
+          if (v?.status === "judged" && v.result) {
+            setResult(v.result);
+            setWinner(v.outcome?.winner ?? v.result.aiWinner);
+          }
+        });
+      }
       const t = setInterval(() => {
         safe(() => getBattle(b.id), null).then(({ v }) => {
           if (v?.result) {
@@ -86,7 +99,7 @@ function LiveView({ initial, onEnd }: { initial: Battle; onEnd: () => void }) {
       }, 2000);
       return () => clearInterval(t);
     }
-  }, [phase, b.id, photos.a, photos.b, result]);
+  }, [phase, b.id, b.expression.id, photos.a, photos.b, result]);
 
   const vote = async (s: Side) => {
     if (voted || phase !== "vote") return;
