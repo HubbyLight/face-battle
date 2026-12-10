@@ -1,4 +1,5 @@
 // 화면 ↔ Supabase 계약. 화면은 이 파일의 함수와 타입만 쓴다.
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 
 // ───────── 타입 ─────────
@@ -137,24 +138,22 @@ export function phaseAt(startsAt: number, now = Date.now()): Phase {
 // ───────── Realtime 채널 · 이벤트 ─────────
 
 export const CHANNELS = {
-  lobby: "lobby", // presence(접속자 수) + 매칭
+  lobby: "lobby", // presence(접속자 수)
   battle: (battleId: string) => `battle:${battleId}`,
 } as const;
 
 export const EVENTS = {
-  // lobby (broadcast)
-  matched: "matched", // { battleId, startsAt } — 대기 중인 생성자에게 상대 도착 알림
   // battle:{id} (broadcast)
-  selfie: "selfie", // { side, url } — 업로드 완료 즉시
-  reveal: "reveal", // { a: url|null, b: url|null } — 8초 공개
+  matched: "matched", // { startsAt } — 대기 중인 생성자에게 상대 도착 알림 (findMatch 내부용)
+  selfie: "selfie", // { side, url } — 업로드 완료 즉시. 8초 공개 때 이 URL을 보여주면 된다
   vote: "vote", // VoteCount — 투표할 때마다 최신 집계
   reaction: "reaction", // { emoji } — 이모지 반응
   result: "result", // JudgeResponse
 } as const;
 
 export type BattleEvents = {
+  matched: { startsAt: number };
   selfie: { side: Side; url: string };
-  reveal: Record<Side, string | null>;
   vote: VoteCount;
   reaction: { emoji: string };
   result: JudgeResponse;
@@ -311,8 +310,76 @@ export async function getTodayExpression(): Promise<Expression> {
  * timeoutMs(기본 10초) 안에 상대가 없으면 제작자 대결로 전환(점수 변동 있음).
  */
 export async function findMatch(opts?: { timeoutMs?: number; signal?: AbortSignal }): Promise<Battle> {
-  void opts;
-  throw new Error("TODO");
+  const me = await requireMe();
+  const timeoutMs = opts?.timeoutMs ?? MATCH_TIMEOUT_MS;
+
+  // 1) 최근 10초 안에 만들어진 대기 대결에 합류
+  const { data: open } = await supabase
+    .from("battles")
+    .select("id")
+    .eq("status", "waiting")
+    .is("player_b", null)
+    .neq("player_a", me)
+    .gt("created_at", new Date(Date.now() - MATCH_TIMEOUT_MS).toISOString())
+    .order("created_at")
+    .limit(3);
+  for (const { id } of open ?? []) {
+    const startsAt = Date.now() + 3000;
+    const { data } = await supabase
+      .from("battles")
+      .update({ player_b: me, status: "live", starts_at: new Date(startsAt).toISOString() })
+      .eq("id", id)
+      .eq("status", "waiting")
+      .is("player_b", null)
+      .select(BATTLE_SELECT)
+      .maybeSingle();
+    if (data) {
+      await broadcast(id, "matched", { startsAt });
+      return toBattle(data, me);
+    }
+  }
+
+  // 2) 없으면 대기 대결을 만들고 기다린다 (broadcast + 1초 폴링)
+  const expressionId = (await getTodayExpression()).id;
+  const { data: mine, error } = await supabase
+    .from("battles")
+    .insert({ player_a: me, expression_id: expressionId, status: "waiting" })
+    .select("id")
+    .single();
+  if (error) throw error;
+  const battleId = mine.id as string;
+
+  const matched = await new Promise<boolean>((resolve) => {
+    let done = false;
+    const finish = (v: boolean) => {
+      if (done) return;
+      done = true;
+      clearInterval(poll);
+      clearTimeout(timer);
+      unsub();
+      resolve(v);
+    };
+    const unsub = subscribeBattle(battleId, { matched: () => finish(true) });
+    const poll = setInterval(async () => {
+      const { data } = await supabase.from("battles").select("status").eq("id", battleId).single();
+      if (data?.status !== "waiting") finish(true);
+    }, 1000);
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    opts?.signal?.addEventListener("abort", () => finish(false));
+  });
+  if (matched) return getBattle(battleId);
+
+  // 3) 시간 초과 → 제작자 대결로 전환 (그 사이 누가 합류했으면 그 대결 그대로)
+  const { data: solo } = await supabase
+    .from("battles")
+    .update({ vs_creator: true, status: "live", starts_at: new Date(Date.now() + 3000).toISOString() })
+    .eq("id", battleId)
+    .eq("status", "waiting")
+    .is("player_b", null)
+    .select(BATTLE_SELECT)
+    .maybeSingle();
+  if (opts?.signal?.aborted) throw new DOMException("aborted", "AbortError");
+  return solo ? toBattle(solo, me) : getBattle(battleId);
 }
 
 /** 제작자 셀카 상대로 대결 생성. 일반 대결처럼 점수 변동 + 제작자 전적 집계 */
@@ -334,7 +401,16 @@ export async function getBattle(battleId: string): Promise<Battle> {
 
 /** 지금 진행 중인 대결 (관전·투표용) */
 export async function listLiveBattles(): Promise<Battle[]> {
-  throw new Error("TODO");
+  const { data, error } = await supabase
+    .from("battles")
+    .select(BATTLE_SELECT)
+    .eq("status", "live")
+    .eq("is_solo", false)
+    .gt("starts_at", new Date(Date.now() - TIMELINE.voteEnd * 1000).toISOString())
+    .order("starts_at", { ascending: false });
+  if (error) throw error;
+  const me = await myId();
+  return data.map((r) => toBattle(r, me));
 }
 
 /** 홈 "최근 대결" */
@@ -410,14 +486,31 @@ export async function uploadSelfie(battleId: string, image: Blob | string): Prom
     .update(side === "a" ? { selfie_a: path } : { selfie_b: path })
     .eq("id", battleId);
   if (e3) throw e3;
-  return publicUrl("selfies", path)!;
+  const url = publicUrl("selfies", path)!;
+  await broadcast(battleId, "selfie", { side, url });
+  return url;
 }
 
 /** 관중 투표 (8~13초). 대결당 1인 1표. 최신 집계 반환 + vote 브로드캐스트 */
 export async function castVote(battleId: string, choice: Side): Promise<VoteCount> {
-  void battleId;
-  void choice;
-  throw new Error("TODO");
+  await requireMe();
+  const { error } = await supabase
+    .from("votes")
+    .upsert({ battle_id: battleId, choice }, { onConflict: "battle_id,voter", ignoreDuplicates: true });
+  if (error) throw error;
+  const votes = await getVotes(battleId);
+  await broadcast(battleId, "vote", votes);
+  return votes;
+}
+
+/** 현재 투표 집계 (늦게 들어온 관전자용) */
+export async function getVotes(battleId: string): Promise<VoteCount> {
+  const { data, error } = await supabase.from("votes").select("choice").eq("battle_id", battleId);
+  if (error) throw error;
+  return {
+    a: data.filter((v) => v.choice === "a").length,
+    b: data.filter((v) => v.choice === "b").length,
+  };
 }
 
 /**
@@ -428,30 +521,73 @@ export async function judgeBattle(battleId: string, expressionImage: string): Pr
   const { data, error } = await supabase.functions.invoke("judge", { body: { battleId, expressionImage } });
   if (error) throw error;
   if (data?.error) throw new Error(data.error);
+  await broadcast(battleId, "result", data);
   return data as JudgeResponse;
 }
 
 // ───────── Realtime ─────────
 
-/** 대결 채널 구독. 핸들러는 필요한 것만 넘기면 된다. */
+// 토픽당 채널 하나를 여러 구독자가 공유한다 (refcount)
+type Listener = (event: string, payload: unknown) => void;
+const rooms = new Map<string, { channel: RealtimeChannel; ready: Promise<void>; listeners: Set<Listener> }>();
+
+function room(battleId: string) {
+  const topic = CHANNELS.battle(battleId);
+  let r = rooms.get(topic);
+  if (!r) {
+    const listeners = new Set<Listener>();
+    const channel = supabase.channel(topic, { config: { broadcast: { self: true } } });
+    channel.on("broadcast", { event: "*" }, (msg) => listeners.forEach((l) => l(msg.event, msg.payload)));
+    const ready = new Promise<void>((resolve) =>
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT") resolve();
+      }),
+    );
+    r = { channel, ready, listeners };
+    rooms.set(topic, r);
+  }
+  return r;
+}
+
+async function broadcast<K extends keyof BattleEvents>(battleId: string, event: K, payload: BattleEvents[K]) {
+  const r = room(battleId);
+  await r.ready;
+  await r.channel.send({ type: "broadcast", event, payload });
+}
+
+/** 대결 채널 구독. 핸들러는 필요한 것만 넘기면 된다. 내가 보낸 이벤트도 받는다. */
 export function subscribeBattle(
   battleId: string,
   handlers: { [K in keyof BattleEvents]?: (payload: BattleEvents[K]) => void },
 ): Unsubscribe {
-  void battleId;
-  void handlers;
-  throw new Error("TODO");
+  const r = room(battleId);
+  const listener: Listener = (event, payload) =>
+    (handlers as Record<string, ((p: unknown) => void) | undefined>)[event]?.(payload);
+  r.listeners.add(listener);
+  return () => {
+    r.listeners.delete(listener);
+    if (r.listeners.size === 0) {
+      rooms.delete(CHANNELS.battle(battleId));
+      supabase.removeChannel(r.channel);
+    }
+  };
 }
 
 /** 이모지 반응 보내기 */
 export async function sendReaction(battleId: string, emoji: string): Promise<void> {
-  void battleId;
-  void emoji;
-  throw new Error("TODO");
+  await broadcast(battleId, "reaction", { emoji });
 }
 
-/** 로비 presence 참가 + 접속자 수 구독 (홈 LiveCount) */
+/** 로비 presence 참가 + 접속자 수 구독 (홈 LiveCount). 로그인 없이도 된다. */
 export function subscribeLiveCount(onCount: (n: number) => void): Unsubscribe {
-  void onCount;
-  throw new Error("TODO");
+  const key = Math.random().toString(36).slice(2);
+  const channel = supabase.channel(`${CHANNELS.lobby}`, { config: { presence: { key } } });
+  channel
+    .on("presence", { event: "sync" }, () => onCount(Object.keys(channel.presenceState()).length))
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") channel.track({ at: Date.now() });
+    });
+  return () => {
+    supabase.removeChannel(channel);
+  };
 }
