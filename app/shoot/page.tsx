@@ -118,42 +118,46 @@ export default function ShootPage() {
   return (
     <div className="flex flex-col">
       {/* 기준 표정 상단 고정 */}
-      <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-white/10 bg-[#140a24]/95 px-4 py-2 backdrop-blur">
+      <div className="sticky top-0 z-20 border-b-[3px] border-ink bg-cream px-4 py-2">
         <FaceHeader id={faceId} />
       </div>
 
-      <div className="relative mx-4 mt-4 aspect-[3/4] overflow-hidden rounded-3xl bg-black">
+      <div className="box relative mx-4 mt-4 aspect-[3/4] overflow-hidden bg-ink">
         <video ref={videoRef} playsInline muted className="h-full w-full -scale-x-100 object-cover" />
 
         {(status === "ready" || status === "loading") && (
           <>
-            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[75%] w-[60%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-4 border-dashed border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
-            <p className="absolute inset-x-0 top-3 text-center text-sm font-bold drop-shadow">타원 안에 얼굴을 맞추세요</p>
+            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[75%] w-[60%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-4 border-dashed border-white shadow-[0_0_0_9999px_rgba(17,17,17,0.4)]" />
+            <div className="absolute inset-x-0 top-3 flex flex-col items-center">
+              <span className="caption-sm text-xl text-ink">FIT YOUR FACE IN THE OVAL</span>
+              <span className="ko mt-1 !text-[10px]">타원 안에 얼굴을 맞추세요</span>
+            </div>
           </>
         )}
 
         {status === "ready" && waiting && (
-          <span className="absolute inset-0 grid place-items-center text-3xl font-black text-white drop-shadow">준비…</span>
+          <span className="absolute inset-0 grid place-items-center">
+            <span className="caption animate-pop-in text-5xl text-yolk">GET READY</span>
+          </span>
         )}
         {status === "ready" && !waiting && count > 0 && (
-          <span key={count} className="animate-pop absolute inset-0 grid place-items-center text-8xl font-black text-white drop-shadow-[0_4px_20px_rgba(236,72,153,0.9)]">
-            {count}
+          <span key={count} className="absolute inset-0 grid place-items-center">
+            <span className="caption animate-pop-in text-[140px] text-yolk">{count}</span>
           </span>
         )}
 
         {status === "loading" && (
-          <p className="absolute inset-0 grid place-items-center text-white/70">📷 카메라 준비 중…</p>
+          <p className="absolute inset-0 grid place-items-center font-display text-2xl text-cream">CAMERA LOADING…</p>
         )}
 
         {status === "denied" && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
-            <span className="text-5xl">🚫📷</span>
-            <p className="font-bold">카메라를 사용할 수 없어요</p>
-            <p className="text-sm text-white/60">
-              브라우저 주소창의 카메라 권한을 허용한 뒤 다시 시도해 주세요.
-            </p>
-            <button onClick={start} className="mt-2 rounded-xl bg-pink-500 px-5 py-2 font-bold">
-              다시 시도
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-cream p-6 text-center">
+            <span className="caption text-4xl text-hong">NO CAMERA!</span>
+            <span className="ko">카메라를 사용할 수 없어요</span>
+            <p className="text-sm font-bold">Allow camera access in your browser&apos;s address bar, then try again.</p>
+            <p className="text-xs">주소창의 카메라 권한을 허용한 뒤 다시 시도해 주세요.</p>
+            <button onClick={start} className="btn mt-2 bg-yolk px-6 py-2 text-2xl">
+              TRY AGAIN
             </button>
           </div>
         )}
@@ -161,7 +165,10 @@ export default function ShootPage() {
         {flash && <div className="absolute inset-0 animate-flash bg-white" />}
       </div>
 
-      <p className="mt-3 text-center text-sm text-white/50">셔터 없이 {COUNTDOWN}초 뒤 자동으로 찍혀요</p>
+      <div className="mt-3 flex flex-col items-center">
+        <p className="font-display text-lg">AUTO SNAP IN {COUNTDOWN} SECONDS — NO SHUTTER</p>
+        <span className="ko !text-[10px]">셔터 없이 {COUNTDOWN}초 뒤 자동 촬영</span>
+      </div>
     </div>
   );
 }
