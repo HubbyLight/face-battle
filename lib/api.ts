@@ -512,13 +512,22 @@ export async function uploadSelfie(battleId: string, image: Blob | string): Prom
   return url;
 }
 
-/** 관중 투표 (8~13초). 대결당 1인 1표. 최신 집계 반환 + vote 브로드캐스트 */
+/** 관중 투표 (8~13초). 대결당 1인 1표, 선수 본인은 불가(에러). 최신 집계 반환 + vote 브로드캐스트 */
 export async function castVote(battleId: string, choice: Side): Promise<VoteCount> {
-  await requireMe();
-  const { error } = await supabase
+  const me = await requireMe();
+  const { data: battle, error: e1 } = await supabase
+    .from("battles")
+    .select("player_a, player_b")
+    .eq("id", battleId)
+    .single();
+  if (e1) throw e1;
+  if (me === battle.player_a || me === battle.player_b) throw new Error("자기 대결에는 투표할 수 없다");
+  const { data: inserted, error } = await supabase
     .from("votes")
-    .upsert({ battle_id: battleId, choice }, { onConflict: "battle_id,voter", ignoreDuplicates: true });
+    .upsert({ battle_id: battleId, choice }, { onConflict: "battle_id,voter", ignoreDuplicates: true })
+    .select("choice");
   if (error) throw error;
+  if (!inserted.length) throw new Error("이미 투표했다");
   const votes = await getVotes(battleId);
   await broadcast(battleId, "vote", votes);
   return votes;

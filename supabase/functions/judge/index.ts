@@ -2,8 +2,8 @@
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
+import { rate, type Side } from "../_shared/rating.ts";
 
-type Side = "a" | "b";
 type PartScores = { brows: number; eyes: number; mouth: number; head: number; vibe: number; total: number };
 
 const cors = {
@@ -83,17 +83,6 @@ async function askClaude(
     winner: Side;
     comment: string;
   };
-}
-
-// 관중 80% 이상 압승 ±30, 50~60% 접전 ±15, AI와 관중 반대 ±10, 관중 없음 ±20, 그 외 ±20
-function rate(winner: Side, votes: Record<Side, number>) {
-  const total = votes.a + votes.b;
-  if (total === 0) return { verdict: "관중 없음", delta: 20 };
-  const pct = votes[winner] / total;
-  if (pct < 0.5) return { verdict: "논란의 판정", delta: 10 };
-  if (pct >= 0.8) return { verdict: "압승", delta: 30 };
-  if (pct <= 0.6) return { verdict: "접전", delta: 15 };
-  return { verdict: "일반", delta: 20 };
 }
 
 async function addRecord(playerId: string | null, won: boolean, delta: number) {
