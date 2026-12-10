@@ -20,3 +20,12 @@ export const mockJudge = {
   opp: { total: 76, parts: { 눈썹: 80, 눈: 72, 입꼬리: 74, 고개: 77, 분위기: 75 } },
   comment: "That wink angle was almost pixel-perfect — the tongue length decided it!",
 };
+
+export const mockLeaderboard = [
+  { id: "m1", nickname: "Minji", emoji: "😺", rating: 1184, wins: 9, losses: 2 },
+  { id: "m2", nickname: "Jake", emoji: "🦊", rating: 1121, wins: 7, losses: 3 },
+  { id: "m3", nickname: "Haneul", emoji: "🐼", rating: 1077, wins: 5, losses: 3 },
+  { id: "m4", nickname: "Sofia", emoji: "🐸", rating: 1032, wins: 4, losses: 4 },
+  { id: "m5", nickname: "Doyun", emoji: "🐯", rating: 998, wins: 3, losses: 4 },
+];
+export const mockCreatorRecord = { wins: 12, losses: 5 };
