@@ -1,5 +1,5 @@
 // 오리지널 만화풍 표정 SVG (외부 이미지 없음). viewBox 0 0 200 200
-const K = "#1b1020"; // 선 색
+const K = "#111111"; // 선 색
 const S = `stroke="${K}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"`;
 const face = (extra = "") =>
   `<circle cx="100" cy="104" r="84" fill="#FFD400" ${S}/>${extra}`;

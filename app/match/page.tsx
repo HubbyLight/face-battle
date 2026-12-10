@@ -6,6 +6,8 @@ import { MATCH_WAIT_MS, creator, me as mockMe } from "@/components/mock";
 import { applyBattle, resetBattle, setBattle } from "@/components/store";
 import { randomFace } from "@/components/faces";
 import { ensureMe } from "@/components/session";
+import Caption from "@/components/Caption";
+import VsSticker from "@/components/VsSticker";
 
 export default function MatchPage() {
   const router = useRouter();
@@ -20,9 +22,9 @@ export default function MatchPage() {
     const tick = setInterval(() => setSec((s) => s + 1), 1000);
     const timers: ReturnType<typeof setTimeout>[] = [];
     const go = () => timers.push(setTimeout(() => alive && router.push("/shoot"), 1800));
+    const t0 = Date.now();
 
     const fallback = () => {
-      // 가짜 모드: 남은 대기 시간 후 제작자 등장
       timers.push(
         setTimeout(() => {
           if (!alive) return;
@@ -33,7 +35,6 @@ export default function MatchPage() {
       );
     };
 
-    const t0 = Date.now();
     (async () => {
       try {
         const p = await ensureMe();
@@ -61,41 +62,47 @@ export default function MatchPage() {
   }, [router]);
 
   return (
-    <div className="flex min-h-[80dvh] flex-col items-center justify-center gap-8 px-6 text-center">
-      <div className="flex items-center gap-6">
-        <div className="flex flex-col items-center gap-2">
-          <span className="grid h-24 w-24 place-items-center rounded-full bg-pink-500/20 text-5xl ring-4 ring-pink-500">{me.emoji}</span>
-          <span className="max-w-24 truncate text-sm font-semibold">{me.nickname}</span>
+    <div className="flex min-h-[85dvh] flex-col">
+      {/* 홍코너 / 청코너 */}
+      <div className="relative mt-6 grid grid-cols-2">
+        <div className="flex flex-col items-center gap-2 border-y-[3px] border-r-[3px] border-ink bg-hong py-8 text-cream">
+          <span className="font-display text-sm">RED CORNER</span>
+          <span className="box grid h-24 w-24 place-items-center bg-cream text-5xl">{me.emoji}</span>
+          <span className="max-w-32 truncate font-display text-xl">{me.nickname}</span>
+          <span className="ko !text-[10px]">홍코너 · 나</span>
         </div>
-        <span className="animate-pulse text-3xl font-black text-pink-400">VS</span>
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-2 border-y-[3px] border-ink bg-chung py-8 text-cream">
+          <span className="font-display text-sm">BLUE CORNER</span>
           {found ? (
-            <span className="animate-pop grid h-24 w-24 place-items-center rounded-full bg-yellow-400/20 text-5xl ring-4 ring-yellow-400">{found.emoji}</span>
+            <span className="box animate-stamp grid h-24 w-24 place-items-center bg-cream text-5xl">{found.emoji}</span>
           ) : (
-            <span className="relative grid h-24 w-24 place-items-center rounded-full bg-white/5 text-4xl ring-4 ring-white/20">
-              <span className="absolute inset-0 animate-ping rounded-full ring-4 ring-purple-400/60" />
-              <span className="animate-spin [animation-duration:2s]">🔍</span>
+            <span className="box grid h-24 w-24 place-items-center bg-cream font-display text-6xl text-ink">
+              <span className="animate-blink">?</span>
             </span>
           )}
-          <span className="max-w-24 truncate text-sm font-semibold">{found ? found.name : "???"}</span>
+          <span className="max-w-32 truncate font-display text-xl">{found ? found.name : "???"}</span>
+          <span className="ko !text-[10px]">청코너</span>
         </div>
+        <VsSticker className="absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 text-4xl" />
       </div>
 
-      {found ? (
-        <p className="animate-pop text-xl font-black text-yellow-300">
-          {found.creator ? "🎬 제작자가 도전을 받아들였습니다!" : `⚔️ ${found.name} 님과 매칭!`}
-        </p>
-      ) : (
-        <div>
-          <p className="text-xl font-bold">
-            상대 찾는 중<span className="animate-pulse">…</span>
-          </p>
-          <p className="mt-1 text-sm tabular-nums text-white/50">{sec}초</p>
-        </div>
-      )}
+      <div className="mt-8 px-4">
+        {found ? (
+          found.creator ? (
+            <Caption en="THE CREATOR ACCEPTED YOUR CHALLENGE!" ko="제작자가 도전을 받아들였습니다" size="text-3xl" color="text-hong" />
+          ) : (
+            <Caption en="OPPONENT FOUND!" ko={`${found.name} 님과 매칭`} size="text-4xl" color="text-chung" />
+          )
+        ) : (
+          <div className="flex flex-col items-center">
+            <Caption en="FINDING OPPONENT…" ko="상대 찾는 중" size="text-4xl" />
+            <span className="num mt-3 text-3xl">{sec}s</span>
+          </div>
+        )}
+      </div>
 
-      <button onClick={() => router.push("/")} className="text-sm text-white/40 underline">
-        취소
+      <button onClick={() => router.push("/")} className="btn mx-auto mt-8 bg-cream px-6 py-2 text-lg">
+        CANCEL <span className="font-sans text-xs font-bold">취소</span>
       </button>
     </div>
   );
