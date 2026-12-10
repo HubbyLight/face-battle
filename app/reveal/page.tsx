@@ -7,6 +7,7 @@ import FaceHeader from "@/components/FaceHeader";
 import { battle, setBattle } from "@/components/store";
 import { castVote, getBattle, sendReaction, subscribeBattle, TIMELINE, type Side, type VoteCount } from "@/lib/api";
 import { safe, safeSub } from "@/components/safe";
+import VsSticker from "@/components/VsSticker";
 
 const REACTIONS = ["🔥", "😂", "😱", "👏"];
 type Fly = { id: number; e: string; x: number; dx: number; rot: number };
@@ -92,20 +93,23 @@ export default function RevealPage() {
   ];
 
   return (
-    <div className="relative flex min-h-[85dvh] flex-col px-4 pt-4">
-      <div className="flex flex-col items-center text-center">
-        <FaceHeader id={battle.faceId} label="기준 표정" />
-        <h1 className="mt-2 text-2xl font-black">누가 더 닮았나요?</h1>
+    <div className={`relative flex min-h-[85dvh] flex-col px-4 pt-3 ${phase === "reveal" ? "animate-shake" : ""}`}>
+      <div className="box bg-cream px-3 py-2">
+        <FaceHeader id={battle.faceId} label="TARGET FACE" ko="기준 표정" />
+      </div>
+      <div className="mt-3 flex flex-col items-center">
+        <span className="caption animate-pop-in text-4xl">WHO COPIED IT BETTER?</span>
+        <span className="ko mt-1">누가 더 닮았나요?</span>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3">
+      <div className="relative mt-4 grid grid-cols-2 gap-3">
         {sides.map((s) => (
           <button
             key={s.key}
             onClick={() => vote(s.key)}
             disabled={phase !== "vote" || !!voted}
-            className={`relative aspect-[3/4] overflow-hidden rounded-2xl ring-4 transition ${
-              voted === s.key ? "scale-[1.03] ring-yellow-400" : "ring-white/10"
+            className={`box relative aspect-[3/4] overflow-hidden transition ${s.key === "me" ? "bg-hong" : "bg-chung"} ${
+              voted === s.key ? "outline-4 outline-offset-2 outline-yolk" : ""
             }`}
           >
             <Photo
@@ -113,49 +117,63 @@ export default function RevealPage() {
               fallback={s.fb}
               className={`transition-[filter] duration-1000 ${phase === "blur" ? "blur-xl" : "blur-0"}`}
             />
-            <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/80 to-transparent p-2 text-sm font-bold">
+            <span
+              className={`absolute inset-x-0 top-0 border-b-[3px] border-ink py-0.5 font-display text-xs text-cream ${
+                s.key === "me" ? "bg-hong" : "bg-chung"
+              }`}
+            >
+              {s.key === "me" ? "RED CORNER" : "BLUE CORNER"}
+            </span>
+            <span className="absolute inset-x-0 bottom-0 truncate border-t-[3px] border-ink bg-cream px-1 py-0.5 font-display text-lg">
               {s.name}
             </span>
-            {voted === s.key && <span className="animate-pop absolute right-2 top-2 text-3xl">👍</span>}
+            {voted === s.key && (
+              <span className="animate-stamp absolute right-2 top-8 border-[3px] border-ink bg-yolk px-1.5 font-display text-lg">
+                MY PICK
+              </span>
+            )}
           </button>
         ))}
+        <VsSticker className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
+        {phase === "reveal" && (
+          <span className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
+            <span className="caption animate-stamp text-7xl text-yolk">REVEAL!</span>
+          </span>
+        )}
       </div>
 
       {/* 시간바 */}
-      <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10">
+      <div className="box mt-4 h-5 overflow-hidden bg-cream !shadow-[3px_3px_0_#111]">
         {phase === "vote" && (
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-pink-500 to-yellow-400"
-            style={{ animation: `shrink ${voteMs}ms linear forwards` }}
-          />
+          <div className="h-full bg-yolk" style={{ animation: `shrink ${voteMs}ms linear forwards` }} />
         )}
       </div>
-      <p className="mt-2 text-center text-sm text-white/60">
-        {phase !== "vote" ? "공개합니다…" : voted ? "투표 완료! 판정을 기다려요" : "더 닮은 쪽을 눌러 투표하세요"}
-      </p>
+      <div className="mt-2 flex flex-col items-center">
+        <span className="font-display text-lg">
+          {phase !== "vote" ? "REVEALING…" : voted ? "VOTED! WAITING FOR THE JUDGE" : "TAP TO VOTE!"}
+        </span>
+        <span className="ko !text-[10px]">
+          {phase !== "vote" ? "공개합니다" : voted ? "투표 완료! 판정을 기다려요" : "더 닮은 쪽에 투표하세요"}
+        </span>
+      </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3">
+      <div className="mt-3 grid grid-cols-2 gap-3">
         {sides.map((s) => (
           <button
             key={s.key}
             onClick={() => vote(s.key)}
             disabled={phase !== "vote" || !!voted}
-            className={`truncate rounded-xl px-2 py-3 font-black transition active:scale-95 disabled:opacity-40 ${
-              s.key === "me" ? "bg-pink-500" : "bg-purple-600"
-            }`}
+            className={`btn truncate px-2 py-2.5 text-2xl text-cream ${s.key === "me" ? "bg-hong" : "bg-chung"}`}
           >
-            {s.name} 👍{votes ? ` ${votes[s.side]}` : ""}
+            VOTE {s.key === "me" ? "RED" : "BLUE"}
+            {votes ? <span className="num ml-1 text-yolk">{votes[s.side]}</span> : null}
           </button>
         ))}
       </div>
 
       <div className="mt-4 flex justify-center gap-3">
         {REACTIONS.map((e) => (
-          <button
-            key={e}
-            onClick={() => sendEmoji(e)}
-            className="grid h-12 w-12 place-items-center rounded-full bg-white/10 text-2xl active:scale-90"
-          >
+          <button key={e} onClick={() => sendEmoji(e)} className="btn grid h-12 w-12 place-items-center bg-cream text-2xl">
             {e}
           </button>
         ))}
