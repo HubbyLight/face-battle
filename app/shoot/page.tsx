@@ -129,7 +129,7 @@ export default function ShootPage() {
           <>
             <div className="pointer-events-none absolute left-1/2 top-1/2 h-[75%] w-[60%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-4 border-dashed border-white shadow-[0_0_0_9999px_rgba(17,17,17,0.4)]" />
             <div className="absolute inset-x-0 top-3 flex flex-col items-center">
-              <span className="caption-sm text-xl text-ink">FIT YOUR FACE IN THE OVAL</span>
+              <span className="caption-light text-2xl">FIT YOUR FACE IN THE OVAL</span>
               <span className="ko mt-1 !text-[10px]">타원 안에 얼굴을 맞추세요</span>
             </div>
           </>
@@ -166,7 +166,7 @@ export default function ShootPage() {
       </div>
 
       <div className="mt-3 flex flex-col items-center">
-        <p className="font-display text-lg">AUTO SNAP IN {COUNTDOWN} SECONDS — NO SHUTTER</p>
+        <p className="font-display text-lg">AUTO SNAP IN {COUNTDOWN}S · NO SHUTTER</p>
         <span className="ko !text-[10px]">셔터 없이 {COUNTDOWN}초 뒤 자동 촬영</span>
       </div>
     </div>

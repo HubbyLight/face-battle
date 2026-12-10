@@ -38,8 +38,9 @@ body {
 /* 예능 자막: 굵은 글씨 + 두꺼운 흰 외곽선 + 기울임 */
 .caption {
   font-family: var(--font-bhs);
-  -webkit-text-stroke: 8px #fff;
-  paint-order: stroke fill;
+  -webkit-text-stroke: 7px #fff;
+  paint-order: stroke fill; /* 외곽선을 글자 뒤로 */
+  -webkit-paint-order: stroke fill;
   text-shadow: 4px 4px 0 #111;
   transform: rotate(-3deg);
   display: inline-block;
@@ -50,6 +51,7 @@ body {
   font-family: var(--font-bhs);
   -webkit-text-stroke: 5px #fff;
   paint-order: stroke fill;
+  -webkit-paint-order: stroke fill;
   text-shadow: 3px 3px 0 #111;
   transform: rotate(-3deg);
   display: inline-block;
@@ -126,4 +128,17 @@ body {
 .halftone {
   background-image: radial-gradient(#111 1px, transparent 1.4px);
   background-size: 12px 12px;
+}
+
+/* 파란 박스 위 흰 글자 + 얇은 먹색 외곽선 */
+.caption-light {
+  font-family: var(--font-bhs);
+  color: #fff;
+  -webkit-text-stroke: 2px #111;
+  paint-order: stroke fill;
+  -webkit-paint-order: stroke fill;
+  text-shadow: 2px 2px 0 #111;
+  transform: rotate(-3deg);
+  display: inline-block;
+  line-height: 1.1;
 }

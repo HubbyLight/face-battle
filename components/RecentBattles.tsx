@@ -25,14 +25,13 @@ function Card({ b }: { b: RecentBattle }) {
 }
 
 export default function RecentBattles() {
-  const [items, setItems] = useState<RecentBattle[]>(recentBattles);
+  const [items, setItems] = useState<RecentBattle[] | null>(null);
   useEffect(() => {
-    safe(() => listRecentBattles(10), []).then(({ v }) => {
-      if (v.length >= 3) setItems(v);
-      else if (v.length) setItems([...v, ...recentBattles].slice(0, 6));
-    });
+    // 실제 0개면 섹션 숨김, API 실패면 가짜 데이터
+    safe(() => listRecentBattles(10), null).then(({ v }) => setItems(v ?? recentBattles));
   }, []);
-  const list = [...items, ...items];
+  if (!items || items.length === 0) return null;
+  const list = items.length < 4 ? [...items, ...items, ...items, ...items] : [...items, ...items];
   return (
     <section className="mt-7">
       <div className="mb-2 flex items-center gap-2 px-4">

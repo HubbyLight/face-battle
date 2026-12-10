@@ -26,7 +26,7 @@ export default function Home() {
       {/* 표정 미리보기 */}
       <section className="box relative mx-4 mt-5 bg-chung px-4 pb-4 pt-3">
         <div className="mb-1 text-center">
-          <span className="caption-sm text-2xl text-cream [text-shadow:3px_3px_0_#111] [-webkit-text-stroke:5px_#111]">
+          <span className="caption-light animate-pop-in text-[26px]">
             Can you copy this face?
           </span>
           <div>
