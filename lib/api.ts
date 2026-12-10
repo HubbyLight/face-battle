@@ -1,5 +1,5 @@
 // 화면 ↔ Supabase 계약. 화면은 이 파일의 함수와 타입만 쓴다.
-// 본문은 TODO — 시그니처, 타입, 채널·이벤트 이름이 먼저 고정된다.
+import { supabase } from "./supabase";
 
 // ───────── 타입 ─────────
 
@@ -12,12 +12,23 @@ export type Player = {
   losses: number;
 };
 
+export type ExpressionId =
+  | "smirk"
+  | "suspicious"
+  | "shocked"
+  | "dazed"
+  | "meh"
+  | "fakesmile"
+  | "pouty"
+  | "winktongue";
+
 export type Expression = {
-  id: string;
+  id: ExpressionId;
   name: string; // "윙크하며 메롱"
+  description: string;
   emoji: string; // "😜"
-  imageUrl: string | null; // 기준 표정 이미지 (공개 URL)
-  creatorSelfieUrl: string | null; // 상대가 없을 때 대신 싸우는 제작자 셀카
+  imageUrl: string | null; // 없으면 프론트 SVG 사용
+  creatorSelfieUrl: string | null; // 제작자 대결 상대 셀카
 };
 
 export type Side = "a" | "b";
@@ -25,14 +36,15 @@ export type Side = "a" | "b";
 export type BattleStatus =
   | "waiting" // 상대 찾는 중 (player_b 없음)
   | "live" // starts_at 확정, 타임라인 진행 중
+  | "judging" // 판정 중
   | "judged" // 판정 완료
   | "retake"; // 얼굴 인식 실패 → 재촬영
 
 export type BattlePlayer = {
-  id: string | null; // 제작자(혼자하기)면 null
-  nickname: string; // 혼자하기 상대는 "제작자"
+  id: string | null; // 제작자면 null
+  nickname: string; // 제작자 대결 상대는 "제작자"
   emoji: string;
-  selfieUrl: string | null; // 8초 공개 전에는 null일 수 있음
+  selfieUrl: string | null; // 업로드 전이면 null
 };
 
 export type PartScores = {
@@ -45,7 +57,7 @@ export type PartScores = {
 };
 
 export type JudgeResult = {
-  scores: Record<Side, PartScores | null>; // null = 셀카 없음(자동 패배)
+  scores: Record<Side, PartScores | null>; // null = 셀카 없음(자동 패배) 또는 얼굴 없음
   aiWinner: Side;
   comment: string; // 스포츠 해설 한 줄 평
   retake: Side[]; // 얼굴이 안 보인 쪽
@@ -53,20 +65,27 @@ export type JudgeResult = {
 
 export type VoteCount = Record<Side, number>;
 
-export type RatingVerdict = "압승" | "접전" | "논란의 판정" | "관중 없음" | "일반";
+export type RatingVerdict = "압승" | "접전" | "논란의 판정" | "관중 없음" | "일반" | "혼자하기";
 
 export type BattleOutcome = {
   winner: Side;
   votes: VoteCount;
   verdict: RatingVerdict;
-  delta: number; // 승자 +delta, 패자 -delta
+  delta: number; // 승자 +delta, 패자 -delta. 혼자하기는 0
+};
+
+export type JudgeResponse = {
+  status: "judged" | "retake";
+  result: JudgeResult;
+  outcome: BattleOutcome | null; // retake면 null
 };
 
 export type Battle = {
   id: string;
   startsAt: number; // epoch ms. 생성 시각 + 3초. 모든 타이밍의 기준
   status: BattleStatus;
-  isSolo: boolean;
+  isSolo: boolean; // 혼자하기 — 점수 변동 없음
+  vsCreator: boolean; // 제작자 대결 — 일반 대결처럼 점수 변동
   expression: Expression;
   a: BattlePlayer;
   b: BattlePlayer;
@@ -82,6 +101,16 @@ export type RecentBattle = {
   b: { name: string; emoji: string; score: number };
 };
 
+export type CreatorRecord = { wins: number; losses: number };
+
+export type CreatorSlayer = {
+  battleId: string;
+  nickname: string;
+  emoji: string;
+  score: number; // 이긴 판의 총점
+  at: number; // epoch ms
+};
+
 // ───────── 타임라인 (초, startsAt 기준) ─────────
 
 export const TIMELINE = {
@@ -91,6 +120,8 @@ export const TIMELINE = {
   voteEnd: 13, // 8~13초 관중 투표
   judgeAt: 13, // 13초 판정
 } as const;
+
+export const MATCH_TIMEOUT_MS = 10_000;
 
 export type Phase = "before" | "countdown" | "capture" | "vote" | "judge";
 
@@ -118,7 +149,7 @@ export const EVENTS = {
   reveal: "reveal", // { a: url|null, b: url|null } — 8초 공개
   vote: "vote", // VoteCount — 투표할 때마다 최신 집계
   reaction: "reaction", // { emoji } — 이모지 반응
-  result: "result", // { result: JudgeResult, outcome: BattleOutcome }
+  result: "result", // JudgeResponse
 } as const;
 
 export type BattleEvents = {
@@ -126,46 +157,150 @@ export type BattleEvents = {
   reveal: Record<Side, string | null>;
   vote: VoteCount;
   reaction: { emoji: string };
-  result: { result: JudgeResult; outcome: BattleOutcome };
+  result: JudgeResponse;
 };
 
 export type Unsubscribe = () => void;
+
+// ───────── 내부 헬퍼 ─────────
+
+const CREATOR = { nickname: "제작자", emoji: "😎" };
+const PLAYER_EMOJIS = ["😀", "😎", "🤠", "🥸", "😺", "🐶", "🦊", "🐼", "🐸", "🐯"];
+
+const publicUrl = (bucket: string, path: string | null) =>
+  path ? supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl : null;
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const toPlayer = (r: any): Player => ({
+  id: r.id,
+  nickname: r.nickname,
+  emoji: r.emoji,
+  rating: r.rating,
+  wins: r.wins,
+  losses: r.losses,
+});
+
+const toExpression = (r: any): Expression => ({
+  id: r.id,
+  name: r.name,
+  description: r.description,
+  emoji: r.emoji,
+  imageUrl: publicUrl("expressions", r.image_path),
+  creatorSelfieUrl: publicUrl("expressions", r.creator_selfie_path),
+});
+
+const BATTLE_SELECT =
+  "*, expression:expressions(*), pa:players!battles_player_a_fkey(*), pb:players!battles_player_b_fkey(*)";
+
+function toBattle(r: any, myId: string | null): Battle {
+  const expression = toExpression(r.expression);
+  const b: BattlePlayer = r.vs_creator
+    ? { id: null, ...CREATOR, selfieUrl: expression.creatorSelfieUrl }
+    : r.pb
+      ? { id: r.pb.id, nickname: r.pb.nickname, emoji: r.pb.emoji, selfieUrl: publicUrl("selfies", r.selfie_b) }
+      : { id: null, nickname: "", emoji: "", selfieUrl: null };
+  return {
+    id: r.id,
+    startsAt: new Date(r.starts_at).getTime(),
+    status: r.status,
+    isSolo: r.is_solo,
+    vsCreator: r.vs_creator,
+    expression,
+    a: { id: r.pa.id, nickname: r.pa.nickname, emoji: r.pa.emoji, selfieUrl: publicUrl("selfies", r.selfie_a) },
+    b,
+    mySide: myId === r.player_a ? "a" : myId && myId === r.player_b ? "b" : null,
+    result: r.result,
+    outcome: r.outcome,
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+async function myId(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id ?? null;
+}
+
+async function requireMe(): Promise<string> {
+  const id = await myId();
+  if (!id) throw new Error("ensurePlayer(nickname)를 먼저 호출하세요");
+  return id;
+}
+
+async function createBattle(opts: { isSolo: boolean; vsCreator: boolean; expressionId?: ExpressionId }) {
+  const me = await requireMe();
+  const expressionId = opts.expressionId ?? (await getTodayExpression()).id;
+  const { data, error } = await supabase
+    .from("battles")
+    .insert({
+      player_a: me,
+      expression_id: expressionId,
+      is_solo: opts.isSolo,
+      vs_creator: opts.vsCreator,
+      starts_at: new Date(Date.now() + 3000).toISOString(),
+      status: "live",
+    })
+    .select(BATTLE_SELECT)
+    .single();
+  if (error) throw error;
+  return toBattle(data, me);
+}
 
 // ───────── Auth / 플레이어 ─────────
 
 /** 현재 세션의 플레이어. 로그인 호출 안 함. 세션 없으면 null. (페이지 로드 때 사용) */
 export async function getMe(): Promise<Player | null> {
-  throw new Error("TODO");
+  const id = await myId();
+  if (!id) return null;
+  const { data } = await supabase.from("players").select("*").eq("id", id).maybeSingle();
+  return data ? toPlayer(data) : null;
 }
 
 /** 첫 행동(대결하기·혼자하기·투표) 때 호출. 세션 없으면 익명 로그인 + players 생성. 있으면 그대로 반환. */
 export async function ensurePlayer(nickname: string): Promise<Player> {
-  void nickname;
-  throw new Error("TODO");
+  let id = await myId();
+  if (!id) {
+    const { data, error } = await supabase.auth.signInAnonymously();
+    if (error) throw error;
+    id = data.user!.id;
+  }
+  const { data: existing } = await supabase.from("players").select("*").eq("id", id).maybeSingle();
+  if (existing) {
+    if (nickname && existing.nickname !== nickname) {
+      const { data } = await supabase.from("players").update({ nickname }).eq("id", id).select("*").single();
+      return toPlayer(data ?? existing);
+    }
+    return toPlayer(existing);
+  }
+  const emoji = PLAYER_EMOJIS[Math.floor(Math.random() * PLAYER_EMOJIS.length)];
+  const { data, error } = await supabase
+    .from("players")
+    .insert({ id, nickname: nickname || "게스트", emoji })
+    .select("*")
+    .single();
+  if (error) throw error;
+  return toPlayer(data);
 }
 
 /** 점수 순위 */
 export async function getLeaderboard(limit = 20): Promise<Player[]> {
-  void limit;
-  throw new Error("TODO");
+  const { data, error } = await supabase.from("players").select("*").order("rating", { ascending: false }).limit(limit);
+  if (error) throw error;
+  return data.map(toPlayer);
 }
 
 // ───────── 표정 ─────────
 
-/** 오늘의 표정 (홈 화면) */
-export async function getTodayExpression(): Promise<Expression> {
-  throw new Error("TODO");
+export async function listExpressions(): Promise<Expression[]> {
+  const { data, error } = await supabase.from("expressions").select("*").order("id");
+  if (error) throw error;
+  return data.map(toExpression);
 }
 
-/** 새 기준 표정 등록 — 이미지와 제작자 셀카를 expressions 버킷에 올림 */
-export async function createExpression(input: {
-  name: string;
-  emoji: string;
-  image: Blob;
-  creatorSelfie: Blob;
-}): Promise<Expression> {
-  void input;
-  throw new Error("TODO");
+/** 오늘의 표정 (홈 화면). 한국 날짜 기준으로 하루 하나씩 돌아간다. */
+export async function getTodayExpression(): Promise<Expression> {
+  const list = await listExpressions();
+  const day = Math.floor((Date.now() + 9 * 3600_000) / 86400_000);
+  return list[day % list.length];
 }
 
 // ───────── 대결 ─────────
@@ -173,22 +308,28 @@ export async function createExpression(input: {
 /**
  * 대결하기. 대기 중인 대결이 있으면 합류(startsAt = 지금+3초, matched 브로드캐스트),
  * 없으면 waiting 대결을 만들고 상대를 기다린다.
- * timeoutMs 안에 상대가 없으면 제작자 셀카 상대로 혼자하기로 전환.
+ * timeoutMs(기본 10초) 안에 상대가 없으면 제작자 대결로 전환(점수 변동 있음).
  */
 export async function findMatch(opts?: { timeoutMs?: number; signal?: AbortSignal }): Promise<Battle> {
   void opts;
   throw new Error("TODO");
 }
 
-/** 혼자하기 — 바로 제작자 셀카 상대로 대결 생성 */
-export async function startSolo(): Promise<Battle> {
-  throw new Error("TODO");
+/** 제작자 셀카 상대로 대결 생성. 일반 대결처럼 점수 변동 + 제작자 전적 집계 */
+export async function startVsCreator(expressionId?: ExpressionId): Promise<Battle> {
+  return createBattle({ isSolo: false, vsCreator: true, expressionId });
+}
+
+/** 혼자하기 — 상대 없이 기준 표정과 비교만. 점수 변동 없음 */
+export async function startSolo(expressionId?: ExpressionId): Promise<Battle> {
+  return createBattle({ isSolo: true, vsCreator: false, expressionId });
 }
 
 /** 대결 한 건 (관전 진입, 새로고침 복구) */
 export async function getBattle(battleId: string): Promise<Battle> {
-  void battleId;
-  throw new Error("TODO");
+  const { data, error } = await supabase.from("battles").select(BATTLE_SELECT).eq("id", battleId).single();
+  if (error) throw error;
+  return toBattle(data, await myId());
 }
 
 /** 지금 진행 중인 대결 (관전·투표용) */
@@ -198,15 +339,78 @@ export async function listLiveBattles(): Promise<Battle[]> {
 
 /** 홈 "최근 대결" */
 export async function listRecentBattles(limit = 10): Promise<RecentBattle[]> {
-  void limit;
-  throw new Error("TODO");
+  const { data, error } = await supabase
+    .from("battles")
+    .select(BATTLE_SELECT)
+    .eq("status", "judged")
+    .eq("is_solo", false)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return data.map((r) => {
+    const b = toBattle(r, null);
+    const score = (s: Side) => b.result?.scores[s]?.total ?? 0;
+    return {
+      id: b.id,
+      a: { name: b.a.nickname, emoji: b.a.emoji, score: score("a") },
+      b: { name: b.b.nickname, emoji: b.b.emoji, score: score("b") },
+    };
+  });
 }
 
-/** 5초에 촬영한 셀카 업로드 → selfies 버킷, battles에 경로 저장, selfie 브로드캐스트. 공개 URL 반환 */
-export async function uploadSelfie(battleId: string, image: Blob): Promise<string> {
-  void battleId;
-  void image;
-  throw new Error("TODO");
+/** 제작자 전적 (제작자 기준 승/패) — 홈 "제작자 전적 N승 N패" */
+export async function getCreatorRecord(): Promise<CreatorRecord> {
+  const { data, error } = await supabase.from("battles").select("winner").eq("vs_creator", true).eq("status", "judged");
+  if (error) throw error;
+  return {
+    wins: data.filter((r) => r.winner === "b").length,
+    losses: data.filter((r) => r.winner === "a").length,
+  };
+}
+
+/** 제작자를 이긴 사람들 (최근 순) */
+export async function listCreatorSlayers(limit = 10): Promise<CreatorSlayer[]> {
+  const { data, error } = await supabase
+    .from("battles")
+    .select("id, created_at, result, pa:players!battles_player_a_fkey(nickname, emoji)")
+    .eq("vs_creator", true)
+    .eq("status", "judged")
+    .eq("winner", "a")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+  return data.map((r: any) => ({
+    battleId: r.id,
+    nickname: r.pa.nickname,
+    emoji: r.pa.emoji,
+    score: r.result?.scores?.a?.total ?? 0,
+    at: new Date(r.created_at).getTime(),
+  }));
+}
+
+/** 5초에 촬영한 셀카 업로드 → selfies 버킷, battles에 경로 저장. 공개 URL 반환. Blob 또는 dataURL */
+export async function uploadSelfie(battleId: string, image: Blob | string): Promise<string> {
+  const me = await requireMe();
+  const blob = typeof image === "string" ? await (await fetch(image)).blob() : image;
+  const { data: row, error: e1 } = await supabase
+    .from("battles")
+    .select("player_a, player_b")
+    .eq("id", battleId)
+    .single();
+  if (e1) throw e1;
+  const side: Side = row.player_a === me ? "a" : "b";
+  const path = `${battleId}/${side}-${Date.now()}.jpg`;
+  const { error: e2 } = await supabase.storage
+    .from("selfies")
+    .upload(path, blob, { contentType: blob.type || "image/jpeg" });
+  if (e2) throw e2;
+  const { error: e3 } = await supabase
+    .from("battles")
+    .update(side === "a" ? { selfie_a: path } : { selfie_b: path })
+    .eq("id", battleId);
+  if (e3) throw e3;
+  return publicUrl("selfies", path)!;
 }
 
 /** 관중 투표 (8~13초). 대결당 1인 1표. 최신 집계 반환 + vote 브로드캐스트 */
@@ -216,10 +420,15 @@ export async function castVote(battleId: string, choice: Side): Promise<VoteCoun
   throw new Error("TODO");
 }
 
-/** 13초에 호출. judge Edge Function 실행(이미 판정됐으면 저장된 결과 반환) + result 브로드캐스트 */
-export async function judgeBattle(battleId: string): Promise<{ result: JudgeResult; outcome: BattleOutcome }> {
-  void battleId;
-  throw new Error("TODO");
+/**
+ * 13초에 호출. 기준 표정 PNG(512px) base64(dataURL 가능)를 같이 넘긴다.
+ * 판정은 대결당 한 번만 — 두 선수가 동시에 불러도 같은 결과를 받는다.
+ */
+export async function judgeBattle(battleId: string, expressionImage: string): Promise<JudgeResponse> {
+  const { data, error } = await supabase.functions.invoke("judge", { body: { battleId, expressionImage } });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  return data as JudgeResponse;
 }
 
 // ───────── Realtime ─────────
