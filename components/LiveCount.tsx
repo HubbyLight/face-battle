@@ -1,10 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
 import { liveCountBase } from "./mock";
+import { subscribeLiveCount } from "@/lib/api";
+import { safeSub } from "./safe";
 
 export default function LiveCount() {
   const [n, setN] = useState(liveCountBase);
   useEffect(() => {
+    const unsub = safeSub(() => subscribeLiveCount((c) => setN(Math.max(1, c))));
+    if (unsub) return unsub;
+    // 실패 시 가짜 숫자
     const t = setInterval(() => {
       setN((v) => Math.max(3, v + Math.round(Math.random() * 4 - 2)));
     }, 1800);

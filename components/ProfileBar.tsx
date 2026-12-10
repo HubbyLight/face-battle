@@ -1,6 +1,14 @@
-import { me } from "./mock";
+"use client";
+import { useEffect, useState } from "react";
+import { getMe } from "@/lib/api";
+import { me as mockMe } from "./mock";
+import { safe } from "./safe";
 
 export default function ProfileBar() {
+  const [me, setMe] = useState<{ nickname: string; emoji: string; wins: number; losses: number }>(mockMe);
+  useEffect(() => {
+    safe(getMe, null).then(({ v }) => v && setMe(v));
+  }, []);
   return (
     <div className="flex items-center justify-between px-4 py-2 text-sm">
       <div className="flex items-center gap-2">
