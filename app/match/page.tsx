@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { findMatch } from "@/lib/api";
+import { findMatch, type ExpressionId } from "@/lib/api";
 import { MATCH_WAIT_MS, creator, me as mockMe } from "@/components/mock";
 import { applyBattle, resetBattle, setBattle } from "@/components/store";
 import { randomFace } from "@/components/faces";
@@ -16,7 +16,8 @@ export default function MatchPage() {
   const [me, setMe] = useState({ nickname: mockMe.nickname, emoji: mockMe.emoji });
 
   useEffect(() => {
-    resetBattle("battle", randomFace().id);
+    const myFace = randomFace().id as ExpressionId;
+    resetBattle("battle", myFace);
     const ac = new AbortController();
     let alive = true;
     const tick = setInterval(() => setSec((s) => s + 1), 1000);
@@ -40,7 +41,8 @@ export default function MatchPage() {
         const p = await ensureMe();
         if (!alive) return;
         setMe({ nickname: p.nickname, emoji: p.emoji });
-        const b = await findMatch({ timeoutMs: MATCH_WAIT_MS, signal: ac.signal });
+        // 대기 대결에 합류하면 그 대결 표정을 따른다 → applyBattle이 battle.expression.id로 faceId를 덮어씀
+        const b = await findMatch(myFace, { timeoutMs: MATCH_WAIT_MS, signal: ac.signal });
         if (!alive) return;
         applyBattle(b);
         const opp = b.mySide === "b" ? b.a : b.b;
