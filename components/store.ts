@@ -14,3 +14,7 @@ export const battle: {
   oppPhoto: null,
   vote: null,
 };
+
+export function setBattle(p: Partial<typeof battle>) {
+  Object.assign(battle, p);
+}
