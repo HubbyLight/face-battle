@@ -5,14 +5,15 @@ import Photo from "@/components/Photo";
 import { creator, me, mockJudge } from "@/components/mock";
 import { FaceSvg, getFace } from "@/components/faces";
 import { battle } from "@/components/store";
+import type { JudgeResponse, PartScores, Side } from "@/lib/api";
 
 export default function ResultPage() {
   const [grow, setGrow] = useState(false);
   const [toast, setToast] = useState("");
   const solo = battle.mode === "solo";
-  const j = mockJudge;
+  const j = toView(battle.judge, battle.mySide);
   const face = getFace(battle.faceId);
-  const iWin = solo || j.me.total >= j.opp.total;
+  const iWin = solo || (j.winnerIsMe ?? j.me.total >= j.opp.total);
 
   useEffect(() => {
     const t = setTimeout(() => setGrow(true), 150);
@@ -47,8 +48,8 @@ export default function ResultPage() {
 
         <div className={`mt-4 grid gap-3 ${solo ? "grid-cols-1 justify-items-center" : "grid-cols-2"}`}>
           {[
-            { name: me.nickname, src: battle.myPhoto, fb: me.emoji, total: j.me.total, win: iWin },
-            ...(solo ? [] : [{ name: battle.oppName, src: battle.oppPhoto, fb: creator.emoji, total: j.opp.total, win: !iWin }]),
+            { name: battle.real?.[battle.mySide].nickname || me.nickname, src: battle.myPhoto, fb: battle.real?.[battle.mySide].emoji || me.emoji, total: j.me.total, win: iWin },
+            ...(solo ? [] : [{ name: battle.oppName, src: battle.oppPhoto ?? creator.photoUrl, fb: battle.oppEmoji, total: j.opp.total, win: !iWin }]),
           ].map((p) => (
             <div key={p.name} className="flex w-full max-w-44 flex-col items-center gap-1">
               <div className={`relative aspect-[3/4] w-full overflow-hidden rounded-2xl ring-4 ${p.win ? "ring-yellow-400" : "ring-white/10"}`}>
@@ -88,6 +89,13 @@ export default function ResultPage() {
           )}
         </div>
 
+        {j.outcome && !solo && (
+          <p className="mt-4 text-center text-sm text-white/70">
+            관중 투표 {j.outcome.votes[battle.mySide]} : {j.outcome.votes[battle.mySide === "a" ? "b" : "a"]} · {j.outcome.verdict}
+            {j.outcome.delta ? ` · 점수 ${iWin ? "+" : "-"}${j.outcome.delta}` : ""}
+          </p>
+        )}
+
         <p className="mt-4 rounded-xl bg-black/30 p-3 text-center text-sm">🤖 &ldquo;{j.comment}&rdquo;</p>
       </div>
 
@@ -110,4 +118,30 @@ export default function ResultPage() {
       )}
     </div>
   );
+}
+
+const PARTS = [
+  ["brows", "눈썹"],
+  ["eyes", "눈"],
+  ["mouth", "입꼬리"],
+  ["head", "고개"],
+  ["vibe", "분위기"],
+] as const;
+
+/** JudgeResponse → 화면용. 없으면 가짜 판정 */
+function toView(r: JudgeResponse | null, mySide: Side) {
+  if (!r) return { ...mockJudge, winnerIsMe: null as boolean | null, outcome: null };
+  const opp: Side = mySide === "a" ? "b" : "a";
+  const conv = (p: PartScores | null) => ({
+    total: p?.total ?? 0,
+    parts: Object.fromEntries(PARTS.map(([k, label]) => [label, p?.[k] ?? 0])) as typeof mockJudge.me.parts,
+  });
+  const winner = r.outcome?.winner ?? r.result.aiWinner;
+  return {
+    me: conv(r.result.scores[mySide]),
+    opp: conv(r.result.scores[opp]),
+    comment: r.result.comment,
+    winnerIsMe: winner === mySide,
+    outcome: r.outcome,
+  };
 }
