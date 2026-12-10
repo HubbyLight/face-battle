@@ -138,11 +138,13 @@ export function phaseAt(startsAt: number, now = Date.now()): Phase {
 // ───────── Realtime 채널 · 이벤트 ─────────
 
 export const CHANNELS = {
-  lobby: "lobby", // presence(접속자 수)
+  lobby: "lobby", // presence(접속자 수) + 새 대결 시작 알림
   battle: (battleId: string) => `battle:${battleId}`,
 } as const;
 
 export const EVENTS = {
+  // lobby (broadcast)
+  battleStarted: "battle_started", // { battleId, startsAt } — 사람 vs 사람, 제작자 대결 시작 (혼자하기 제외)
   // battle:{id} (broadcast)
   matched: "matched", // { startsAt } — 대기 중인 생성자에게 상대 도착 알림 (findMatch 내부용)
   selfie: "selfie", // { side, url } — 업로드 완료 즉시. 8초 공개 때 이 URL을 보여주면 된다
@@ -157,6 +159,10 @@ export type BattleEvents = {
   vote: VoteCount;
   reaction: { emoji: string };
   result: JudgeResponse;
+};
+
+export type LobbyEvents = {
+  battle_started: { battleId: string; startsAt: number };
 };
 
 export type Unsubscribe = () => void;
@@ -335,6 +341,7 @@ export async function findMatch(opts?: { timeoutMs?: number; signal?: AbortSigna
       .maybeSingle();
     if (data) {
       await broadcast(id, "matched", { startsAt });
+      await announce(id, startsAt);
       return toBattle(data, me);
     }
   }
@@ -379,12 +386,17 @@ export async function findMatch(opts?: { timeoutMs?: number; signal?: AbortSigna
     .select(BATTLE_SELECT)
     .maybeSingle();
   if (opts?.signal?.aborted) throw new DOMException("aborted", "AbortError");
-  return solo ? toBattle(solo, me) : getBattle(battleId);
+  if (!solo) return getBattle(battleId);
+  const battle = toBattle(solo, me);
+  await announce(battle.id, battle.startsAt);
+  return battle;
 }
 
 /** 제작자 셀카 상대로 대결 생성. 일반 대결처럼 점수 변동 + 제작자 전적 집계 */
 export async function startVsCreator(expressionId?: ExpressionId): Promise<Battle> {
-  return createBattle({ isSolo: false, vsCreator: true, expressionId });
+  const battle = await createBattle({ isSolo: false, vsCreator: true, expressionId });
+  await announce(battle.id, battle.startsAt);
+  return battle;
 }
 
 /** 혼자하기 — 상대 없이 기준 표정과 비교만. 점수 변동 없음 */
@@ -411,6 +423,11 @@ export async function listLiveBattles(): Promise<Battle[]> {
   if (error) throw error;
   const me = await myId();
   return data.map((r) => toBattle(r, me));
+}
+
+/** 관중용: 진행 중인 가장 최근 대결. 없으면 null */
+export async function getLiveBattle(): Promise<Battle | null> {
+  return (await listLiveBattles())[0] ?? null;
 }
 
 /** 홈 "최근 대결" */
@@ -529,15 +546,24 @@ export async function judgeBattle(battleId: string, expressionImage: string): Pr
 
 // 토픽당 채널 하나를 여러 구독자가 공유한다 (refcount)
 type Listener = (event: string, payload: unknown) => void;
-const rooms = new Map<string, { channel: RealtimeChannel; ready: Promise<void>; listeners: Set<Listener> }>();
+type Room = { channel: RealtimeChannel; ready: Promise<void>; listeners: Set<Listener> };
+const rooms = new Map<string, Room>();
+const PRESENCE = "__presence"; // 로비 접속자 수 변화 (내부 이벤트)
+const presenceKey = Math.random().toString(36).slice(2); // 탭 하나 = 1명
 
-function room(battleId: string) {
-  const topic = CHANNELS.battle(battleId);
+function room(topic: string): Room {
   let r = rooms.get(topic);
   if (!r) {
     const listeners = new Set<Listener>();
-    const channel = supabase.channel(topic, { config: { broadcast: { self: true } } });
+    const isLobby = topic === CHANNELS.lobby;
+    const channel = supabase.channel(topic, {
+      config: { broadcast: { self: true }, ...(isLobby ? { presence: { key: presenceKey } } : {}) },
+    });
     channel.on("broadcast", { event: "*" }, (msg) => listeners.forEach((l) => l(msg.event, msg.payload)));
+    if (isLobby)
+      channel.on("presence", { event: "sync" }, () =>
+        listeners.forEach((l) => l(PRESENCE, Object.keys(channel.presenceState()).length)),
+      );
     const ready = new Promise<void>((resolve) =>
       channel.subscribe((status) => {
         if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT") resolve();
@@ -549,10 +575,31 @@ function room(battleId: string) {
   return r;
 }
 
-async function broadcast<K extends keyof BattleEvents>(battleId: string, event: K, payload: BattleEvents[K]) {
-  const r = room(battleId);
+function listen(topic: string, listener: Listener): Unsubscribe {
+  const r = room(topic);
+  r.listeners.add(listener);
+  return () => {
+    r.listeners.delete(listener);
+    if (r.listeners.size === 0) {
+      rooms.delete(topic);
+      supabase.removeChannel(r.channel);
+    }
+  };
+}
+
+async function send(topic: string, event: string, payload: unknown) {
+  const r = room(topic);
   await r.ready;
   await r.channel.send({ type: "broadcast", event, payload });
+}
+
+async function broadcast<K extends keyof BattleEvents>(battleId: string, event: K, payload: BattleEvents[K]) {
+  await send(CHANNELS.battle(battleId), event, payload);
+}
+
+async function announce(battleId: string, startsAt: number) {
+  const payload: LobbyEvents["battle_started"] = { battleId, startsAt };
+  await send(CHANNELS.lobby, EVENTS.battleStarted, payload);
 }
 
 /** 대결 채널 구독. 핸들러는 필요한 것만 넘기면 된다. 내가 보낸 이벤트도 받는다. */
@@ -560,17 +607,9 @@ export function subscribeBattle(
   battleId: string,
   handlers: { [K in keyof BattleEvents]?: (payload: BattleEvents[K]) => void },
 ): Unsubscribe {
-  const r = room(battleId);
-  const listener: Listener = (event, payload) =>
-    (handlers as Record<string, ((p: unknown) => void) | undefined>)[event]?.(payload);
-  r.listeners.add(listener);
-  return () => {
-    r.listeners.delete(listener);
-    if (r.listeners.size === 0) {
-      rooms.delete(CHANNELS.battle(battleId));
-      supabase.removeChannel(r.channel);
-    }
-  };
+  return listen(CHANNELS.battle(battleId), (event, payload) =>
+    (handlers as Record<string, ((p: unknown) => void) | undefined>)[event]?.(payload),
+  );
 }
 
 /** 이모지 반응 보내기 */
@@ -578,16 +617,22 @@ export async function sendReaction(battleId: string, emoji: string): Promise<voi
   await broadcast(battleId, "reaction", { emoji });
 }
 
+/** 관중용: 새 대결 시작 알림 구독 (lobby). 받으면 getBattle(battleId)로 진입 */
+export function subscribeBattleStarted(onStart: (p: LobbyEvents["battle_started"]) => void): Unsubscribe {
+  return listen(CHANNELS.lobby, (event, payload) => {
+    if (event === EVENTS.battleStarted) onStart(payload as LobbyEvents["battle_started"]);
+  });
+}
+
 /** 로비 presence 참가 + 접속자 수 구독 (홈 LiveCount). 로그인 없이도 된다. */
 export function subscribeLiveCount(onCount: (n: number) => void): Unsubscribe {
-  const key = Math.random().toString(36).slice(2);
-  const channel = supabase.channel(`${CHANNELS.lobby}`, { config: { presence: { key } } });
-  channel
-    .on("presence", { event: "sync" }, () => onCount(Object.keys(channel.presenceState()).length))
-    .subscribe((status) => {
-      if (status === "SUBSCRIBED") channel.track({ at: Date.now() });
-    });
+  const r = room(CHANNELS.lobby);
+  const un = listen(CHANNELS.lobby, (event, payload) => {
+    if (event === PRESENCE) onCount(payload as number);
+  });
+  r.ready.then(() => r.channel.track({ at: Date.now() }));
   return () => {
-    supabase.removeChannel(channel);
+    if (rooms.get(CHANNELS.lobby) === r) r.channel.untrack();
+    un();
   };
 }

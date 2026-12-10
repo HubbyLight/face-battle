@@ -66,7 +66,7 @@ async function askClaude(
       "표정 따라 하기 대결 심판이다. 각 선수가 기준 표정을 얼마나 똑같이 따라 했는지 부위별로 0~100점 채점해라: " +
       "brows(눈썹), eyes(눈), mouth(입꼬리), head(고개 각도), vibe(전체 분위기), total(종합). " +
       "사진에 사람 얼굴이 안 보이면 face_found=false, 점수는 0. 사진 없는 선수도 face_found=false, 0점. " +
-      "winner는 더 잘 따라 한 쪽. comment는 스포츠 중계 캐스터처럼 흥분한 한국어 한 줄(40자 이내).",
+      "winner는 더 잘 따라 한 쪽. comment is ONE line in English, like an excited live sports commentator calling the decisive moment (max 90 characters).",
   });
 
   const res = await claude.messages.create({
