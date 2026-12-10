@@ -311,11 +311,16 @@ export async function getTodayExpression(): Promise<Expression> {
 // ───────── 대결 ─────────
 
 /**
- * 대결하기. 대기 중인 대결이 있으면 합류(startsAt = 지금+3초, matched 브로드캐스트),
- * 없으면 waiting 대결을 만들고 상대를 기다린다.
+ * 대결하기. 대기 중인 대결이 있으면 합류(startsAt = 지금+3초, matched 브로드캐스트) — 표정은 그 대결의 표정을 따른다.
+ * 없으면 expressionId(없으면 오늘의 표정)로 waiting 대결을 만들고 상대를 기다린다.
  * timeoutMs(기본 10초) 안에 상대가 없으면 제작자 대결로 전환(점수 변동 있음).
+ * 결과 battle.expression이 실제로 쓸 표정이다.
  */
-export async function findMatch(opts?: { timeoutMs?: number; signal?: AbortSignal }): Promise<Battle> {
+export type MatchOptions = { timeoutMs?: number; signal?: AbortSignal };
+export async function findMatch(expressionId?: ExpressionId | MatchOptions, options?: MatchOptions): Promise<Battle> {
+  // 예전 호출 findMatch({ timeoutMs, signal })도 받는다
+  const opts = typeof expressionId === "object" ? expressionId : options;
+  const myExpression = typeof expressionId === "string" ? expressionId : undefined;
   const me = await requireMe();
   const timeoutMs = opts?.timeoutMs ?? MATCH_TIMEOUT_MS;
 
@@ -347,10 +352,9 @@ export async function findMatch(opts?: { timeoutMs?: number; signal?: AbortSigna
   }
 
   // 2) 없으면 대기 대결을 만들고 기다린다 (broadcast + 1초 폴링)
-  const expressionId = (await getTodayExpression()).id;
   const { data: mine, error } = await supabase
     .from("battles")
-    .insert({ player_a: me, expression_id: expressionId, status: "waiting" })
+    .insert({ player_a: me, expression_id: myExpression ?? (await getTodayExpression()).id, status: "waiting" })
     .select("id")
     .single();
   if (error) throw error;
