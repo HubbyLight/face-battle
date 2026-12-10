@@ -1,11 +1,14 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { battle, setBattle } from "@/components/store";
+import { battle, applyBattle, resetBattle, setBattle } from "@/components/store";
+import { startSolo, uploadSelfie, TIMELINE, type ExpressionId } from "@/lib/api";
+import { safe } from "@/components/safe";
+import { ensureMe } from "@/components/session";
 import { randomFace } from "@/components/faces";
 import FaceHeader from "@/components/FaceHeader";
 
-const COUNTDOWN = 5;
+const COUNTDOWN: number = TIMELINE.captureAt;
 const MAX_SIDE = 512;
 
 export default function ShootPage() {
@@ -13,7 +16,10 @@ export default function ShootPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "denied" | "done">("loading");
-  const [count, setCount] = useState(COUNTDOWN);
+  const [startAt, setStartAt] = useState<number | null>(null);
+  const [now, setNow] = useState(0);
+  const [soloReady, setSoloReady] = useState(true);
+  const shotRef = useRef(false);
   const [flash, setFlash] = useState(false);
   const [faceId, setFaceId] = useState(battle.faceId);
 
@@ -31,7 +37,6 @@ export default function ShootPage() {
         videoRef.current.srcObject = s;
         await videoRef.current.play();
       }
-      setCount(COUNTDOWN);
       setStatus("ready");
     } catch {
       setStatus("denied");
@@ -40,9 +45,17 @@ export default function ShootPage() {
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("mode") === "solo") {
-      setBattle({ mode: "solo", faceId: randomFace().id });
+      resetBattle("solo", randomFace().id);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSoloReady(false);
+      safe(async () => {
+        await ensureMe();
+        return startSolo(battle.faceId as ExpressionId);
+      }, null).then(({ v }) => {
+        if (v) applyBattle(v);
+        setSoloReady(true);
+      });
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFaceId(battle.faceId);
     start();
     return stop;
@@ -61,22 +74,46 @@ export default function ShootPage() {
     ctx.translate(w, 0);
     ctx.scale(-1, 1); // 셀카 거울 모드 그대로 저장
     ctx.drawImage(v, 0, 0, w, h);
-    setBattle({ myPhoto: c.toDataURL("image/jpeg", 0.85) });
+    const dataUrl = c.toDataURL("image/jpeg", 0.85);
+    setBattle({
+      myPhoto: dataUrl,
+      upload: battle.real
+        ? uploadSelfie(battle.real.id, dataUrl).catch((e) => {
+            console.warn("[api fallback] upload", e);
+            return null;
+          })
+        : null,
+    });
     setFlash(true);
     setStatus("done");
     stop();
     setTimeout(() => router.push(battle.mode === "solo" ? "/judging" : "/reveal"), 700);
   }, [router]);
 
+  // 카메라와 대결 준비가 끝나면 카운트다운 기준 시각 확정 (대결은 서버 startsAt으로 두 사람 동기화)
   useEffect(() => {
-    if (status !== "ready") return;
-    if (count <= 0) {
+    if (status !== "ready" || !soloReady || startAt) return;
+    const synced = battle.real && battle.mode === "battle" ? battle.real.startsAt : 0;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setStartAt(synced && synced + COUNTDOWN * 1000 > Date.now() + 1500 ? synced : Date.now());
+  }, [status, soloReady, startAt]);
+
+  useEffect(() => {
+    if (!startAt) return;
+    const t = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(t);
+  }, [startAt]);
+
+  const remaining = startAt && now ? startAt + COUNTDOWN * 1000 - now : COUNTDOWN * 1000;
+  const count = Math.min(COUNTDOWN, Math.ceil(remaining / 1000));
+  const waiting = !startAt || now === 0 || now < startAt;
+
+  useEffect(() => {
+    if (status === "ready" && startAt && now && remaining <= 0 && !shotRef.current) {
+      shotRef.current = true;
       capture();
-      return;
     }
-    const t = setTimeout(() => setCount((c) => c - 1), 1000);
-    return () => clearTimeout(t);
-  }, [status, count, capture]);
+  }, [status, startAt, now, remaining, capture]);
 
   return (
     <div className="flex flex-col">
@@ -95,7 +132,10 @@ export default function ShootPage() {
           </>
         )}
 
-        {status === "ready" && count > 0 && (
+        {status === "ready" && waiting && (
+          <span className="absolute inset-0 grid place-items-center text-3xl font-black text-white drop-shadow">준비…</span>
+        )}
+        {status === "ready" && !waiting && count > 0 && (
           <span key={count} className="animate-pop absolute inset-0 grid place-items-center text-8xl font-black text-white drop-shadow-[0_4px_20px_rgba(236,72,153,0.9)]">
             {count}
           </span>
