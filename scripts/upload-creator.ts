@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { extname, basename, join } from "node:path";
 
 const REF = "fuuzmqpptudnumwyqylc";
-const IDS = ["smirk", "suspicious", "shocked", "dazed", "meh", "fakesmile", "pouty", "winktongue"];
+const IDS = ["smirk", "suspicious", "shocked", "dazed", "meh", "fakesmile", "pouty", "winktongue", "deadline", "dbdropped", "lgtm"];
 const TYPES: Record<string, string> = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
 
 function serviceKey(): string {

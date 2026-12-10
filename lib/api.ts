@@ -21,7 +21,10 @@ export type ExpressionId =
   | "meh"
   | "fakesmile"
   | "pouty"
-  | "winktongue";
+  | "winktongue"
+  | "deadline"
+  | "dbdropped"
+  | "lgtm";
 
 export type Expression = {
   id: ExpressionId;
